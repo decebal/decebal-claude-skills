@@ -45,6 +45,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── ritual-full/            # ritual with the full toolset: allstack receipts, Semantic ISA in every design, two reviewers, prove-it on Review, tool preflight; EGM opt-in
 │   ├── ui-refinement/          # Page-by-page UI review, decisions, screenshots, and contribution gates
 │   ├── semantic-isa/           # Agent ISA + deterministic kernel: cores, bindings, taint→sinks (+ Arbiter-K ref, spec template)
+│   ├── strategy-lenses/        # Nine strategy lenses for a portfolio of bets: 80/20, lever tree, constraint, 40/70
 │   ├── notion-specification/   # Specs in a Notion docs space: coordinates, skeleton, style guide
 │   ├── notion-editing/         # Connector edits: access check, literal-match traps, no delete
 │   ├── notion-database/        # Rows as pages, irreversible schema ops, filters views discard

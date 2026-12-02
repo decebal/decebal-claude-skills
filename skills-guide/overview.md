@@ -48,6 +48,7 @@ changed, `notion-database` schemas and views, `notion-preview` the review gate b
 | **feature-spec** | PRDs, requirements, scope management | "write prd", "define requirements" |
 | **create-plans** | Hierarchical Claude-executable project plans; ships `/create-prompt` + `/run-prompt` | "plan this project", "create-prompt", "phase plan" |
 | **semantic-isa** | Design an agent's Semantic ISA + deterministic kernel, or write it up accurately | "semantic ISA", "Arbiter-K", "deterministic kernel for an agent" |
+| **strategy-lenses** | Nine strategy lenses (recursive 80/20, lever tree, binding constraint, reallocation, 40/70 bold moves) applied to a portfolio of bets | "analyze my bets", "where should I focus", "what should I cut" |
 | **report-press** | One-page newspaper-style HTML report, an animated Markdy state or C4 diagram per section, printed by a Rust binary from a Markdown story | "write a report", "one-pager for the team", "HTML report with diagrams" |
 
 ### Task Orchestration
