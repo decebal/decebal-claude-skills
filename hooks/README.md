@@ -12,6 +12,7 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 | `claude-guard prompt-number` | PreToolUse, Write/Edit | Denies creating `.prompts/NNN-*.md` when the number was never allocated |
 | `claude-guard comment-hygiene` | PostToolUse, Edit/Write | Feeds back the comment lines an edit added, to be justified or deleted |
 | `claude-guard target-guard` | PreToolUse, Bash | Denies a `CARGO_TARGET_DIR` or `--target-dir` inside an existing Cargo build directory, where `target-gc` can never expire it |
+| `claude-guard ask-gate` | Stop | Blocks a turn that ends on a question typed into the reply, and sends it back to be asked through AskUserQuestion with options and a recommendation |
 | `claude-guard trust '<cmd>'` | — | Vet a wrapper chain, record the judgement as a content hash |
 
 ## Why a binary and not shell
@@ -61,6 +62,9 @@ same block; `skillsync hooks install` merges it in without touching other keys.
     "PostToolUse": [
       { "matcher": "Edit|Write|MultiEdit",
         "hooks": [{ "type": "command", "command": "claude-guard comment-hygiene", "timeout": 5 }] }
+    ],
+    "Stop": [
+      { "hooks": [{ "type": "command", "command": "claude-guard ask-gate", "timeout": 5 }] }
     ]
   }
 }
@@ -88,6 +92,7 @@ error, unreadable payload or missing dependency allows the call.
 | `stack-guard` | Stacked `gh pr create` without `--draft`, without an open parent, or not containing the parent's head; `gh pr ready`/`gh pr merge` on a PR not based on the default branch, or on a stack root with more than one commit by an author; with a gate context set, `gh pr merge` without `--match-head-commit <head>` or with that status not `success`; `git push` carrying commits already on the default branch, a merged parent's old head, or missing a moved parent's head; a second own commit on a stacked layer | none | none | No GitHub remote, `gh` failing, an object not in the local store, 8 s deadline |
 | `prompt-number` | `Write`/`Edit`/`MultiEdit` that would create `.prompts/NNN-*.md` with no `.prompts/.numbers/NNN` claim | none | none | File exists, no `.numbers/` store, archive moves, nested stage files, paths outside `.prompts/` |
 | `comment-hygiene` | never (PostToolUse) | never | none | Always allows; feedback is `additionalContext` only |
+| `ask-gate` | Stop, once per turn: a prose line ending in `?`, or handing over a decision ("want me to", "your call", "decisions for you"); code and `>` quotes skipped | none | none | `stop_hook_active` (second stop passes), no message, unreadable transcript |
 | `target-guard` | `CARGO_TARGET_DIR=<dir>`, `--target-dir <dir>` or `--target-dir=<dir>` where a proper ancestor of `<dir>` holds Cargo's `CACHEDIR.TAG` | none | none | No target dir named, a dir outside every build directory, unparseable payload |
 
 Every guard fails open; none fails closed. The table is a summary of the sources
