@@ -8,6 +8,7 @@
 //! claude-guard pr-guard           # PreToolUse, Bash
 //! claude-guard stack-guard        # PreToolUse, Bash
 //! claude-guard handoff-guard      # Stop (no command handed to the user to run)
+//! claude-guard ask-gate           # Stop (questions go through AskUserQuestion)
 //! claude-guard target-guard       # PreToolUse, Bash
 //! claude-guard trust '<command>'  # vet a wrapper chain, record the judgement
 //! ```
@@ -19,6 +20,7 @@
 //! shape would fail closed on every tool call, and that blast radius is worse
 //! than the miss.
 
+mod ask_gate;
 mod bash_hygiene;
 mod comment_hygiene;
 mod handoff_guard;
@@ -54,10 +56,11 @@ fn main() -> ExitCode {
             | "stack-guard"
             | "handoff-guard"
             | "target-guard"
+            | "ask-gate"
     );
     if !hookish {
         eprintln!(
-            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|trust>"
+            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|ask-gate|trust>"
         );
         return ExitCode::from(2);
     }
@@ -75,6 +78,7 @@ fn main() -> ExitCode {
         "stack-guard" => stack_guard::run(&payload),
         "handoff-guard" => handoff_guard::run(&payload),
         "target-guard" => target_guard::run(&payload),
+        "ask-gate" => ask_gate::run(&payload),
         _ => unreachable!("checked above"),
     }
 }
