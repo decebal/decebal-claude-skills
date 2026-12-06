@@ -234,3 +234,23 @@ sockets       = ["/tmp/com_example_app_si.sock"]
 socket_prefix = "my-app-crash-"
 helper_marker = "--crash-monitor"
 grace_ms      = "1500"
+
+# ── Docs curation ────────────────────────────────────────────────────────────
+# docs/ holds current truth, edited in place. Plans, designs, review rounds and
+# retros live in the pull request; a retired doc leaves the tree and git keeps
+# it. `allow` names check inputs that must stay where a tool reads them.
+# `max_files` is a measured baseline: raise it only by retiring a doc.
+
+[docs_curation]
+root            = "docs"
+living          = ["decisions", "guides", "runbooks", "reference", "architecture", "releases"]
+allow           = ["docs/README.md", "docs/HISTORY.md"]
+evidence        = ["docs/reports/*.html"]
+evidence_max    = "10"
+assets          = ["docs/**/*.png", "docs/**/*.svg", "docs/reports/assets/**"]
+max_files       = "200"
+dated_ok        = ["releases"]
+index           = "docs/README.md"
+index_max_lines = "150"
+link_roots      = ["docs", "README.md", "CLAUDE.md", ".claude"]
+link_skip       = ["docs/reports/assets/**"]

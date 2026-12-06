@@ -26,6 +26,7 @@ members = [
   "claude-guard",
   "contract-set-drift",
   "dev-preflight",
+  "docs-curation-check",
   "fmt-check",
   "forbidden-pattern-check",
   "gates-config",

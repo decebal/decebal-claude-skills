@@ -27,6 +27,7 @@ braces**. See [rules/testing-gates.md](../rules/testing-gates.md).
 | [`rust/graph-audit`](rust/graph-audit) | Rust | Cross-check docs and tasks against a code-graph oracle |
 | [`rust/skill-audit`](rust/skill-audit) | Rust | What the session-start listing of skills, agents and MCP instructions costs, and which entries any transcript ever used |
 | [`rust/render-agent-docs`](rust/render-agent-docs) | Rust | One manifest → `CLAUDE.md` + `AGENTS.md`, with a `--check` drift gate |
+| [`rust/docs-curation-check`](rust/docs-curation-check) | Rust | `docs/` holds current truth: only declared living folders, no dated names, a file ceiling, an index line cap, every relative link resolving; `Owns:` drift warned |
 | [`rust/layer-boundary-check`](rust/layer-boundary-check) | Rust | The dependency direction, derived from a declared order. Ceilings that ratchet |
 | [`rust/forbidden-pattern-check`](rust/forbidden-pattern-check) | Rust | Named patterns must not appear under named paths, with an allowlist |
 | [`rust/authority-check`](rust/authority-check) | Rust | One file owns a derived verdict; every other layer renders it |
