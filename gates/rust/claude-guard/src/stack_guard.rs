@@ -91,9 +91,11 @@ pub(crate) enum Trigger {
         pr: Selector,
         match_head: Option<String>,
     },
-    /// `src` is the local ref pushed, `branch` the remote branch it lands on.
+    /// `src` is the local ref pushed, `branch` the remote branch it lands on,
+    /// `remote` the remote named on the command line (`origin` when none is).
     Push {
         dir: Option<String>,
+        remote: String,
         src: String,
         branch: Option<String>,
     },
@@ -123,8 +125,12 @@ impl Pr {
 
 /// The facts the guard reads from outside the process.
 pub(crate) trait Lookup {
+    /// `owner/repo` of `remote` in the repo at `dir`, lowercased.
+    fn remote_repo(&self, dir: &str, remote: &str, deadline: Instant) -> Option<String>;
     /// `owner/repo` of the `origin` remote of the repo at `dir`, lowercased.
-    fn origin_repo(&self, dir: &str, deadline: Instant) -> Option<String>;
+    fn origin_repo(&self, dir: &str, deadline: Instant) -> Option<String> {
+        self.remote_repo(dir, "origin", deadline)
+    }
     /// The branch checked out at `dir`; `None` when detached or unreadable.
     fn current_branch(&self, dir: &str, deadline: Instant) -> Option<String>;
     /// The default branch of `repo`, read through the repo at `dir`.
@@ -289,9 +295,14 @@ fn check(trigger: &Trigger, cwd: &str, lookup: &dyn Lookup, deadline: Instant) -
                 )),
             }
         }
-        Trigger::Push { dir, src, branch } => {
+        Trigger::Push {
+            dir,
+            remote,
+            src,
+            branch,
+        } => {
             let dir = dir.as_deref().unwrap_or(cwd);
-            let repo = lookup.origin_repo(dir, deadline)?;
+            let repo = lookup.remote_repo(dir, remote, deadline)?;
             let branch = match branch {
                 Some(branch) => branch.clone(),
                 None => lookup.current_branch(dir, deadline)?,
@@ -300,13 +311,13 @@ fn check(trigger: &Trigger, cwd: &str, lookup: &dyn Lookup, deadline: Instant) -
             if branch == default {
                 return None;
             }
-            let upstream = format!("origin/{default}");
+            let upstream = format!("{remote}/{default}");
             if let Some(stale) = lookup
                 .already_upstream(dir, &upstream, src, deadline)
                 .filter(|n| *n > 0)
             {
                 return Some(format!(
-                    "{stale} commit(s) on {branch} are already on {default} under other SHAs (a parent PR landed). Restack first: `git fetch origin {default}` then `git rebase {upstream}`, which drops them."
+                    "{stale} commit(s) on {branch} are already on {default} under other SHAs (a parent PR landed). Restack first: `git fetch {remote} {default}` then `git rebase {upstream}`, which drops them."
                 ));
             }
             let pr = lookup
@@ -319,14 +330,14 @@ fn check(trigger: &Trigger, cwd: &str, lookup: &dyn Lookup, deadline: Instant) -
             let contains = lookup.is_ancestor(dir, &parent.head_oid, src, deadline)?;
             match (parent.state.as_str(), contains) {
                 ("MERGED", true) => Some(format!(
-                    "Parent #{} merged into {default} under new SHAs, and {branch} still carries its old head {}. Restack first: `git fetch origin {default}`, `git rebase --onto {upstream} {} {src}`, push, then `gh pr edit {} --base {default}`.",
+                    "Parent #{} merged into {default} under new SHAs, and {branch} still carries its old head {}. Restack first: `git fetch {remote} {default}`, `git rebase --onto {upstream} {} {src}`, push, then `gh pr edit {} --base {default}`.",
                     parent.number,
                     parent.short(),
                     parent.head_oid,
                     pr.number
                 )),
                 ("OPEN", false) => Some(format!(
-                    "{branch} (#{}) no longer contains its parent #{}'s head {}: the parent moved. Restack first: `git fetch origin {}` then `git rebase --onto origin/{} <old-parent-tip> {src}`.",
+                    "{branch} (#{}) no longer contains its parent #{}'s head {}: the parent moved. Restack first: `git fetch {remote} {}` then `git rebase --onto {remote}/{} <old-parent-tip> {src}`.",
                     pr.number,
                     parent.number,
                     parent.short(),
@@ -585,10 +596,12 @@ fn classify_push(args: &[String], dir: Option<String>) -> Option<Trigger> {
         }
         i += 1;
     }
+    let remote = positional.first().copied().unwrap_or("origin").to_string();
     let refspecs = positional.get(1..).unwrap_or_default();
     match refspecs {
         [] => Some(Trigger::Push {
             dir,
+            remote,
             src: "HEAD".into(),
             branch: None,
         }),
@@ -602,6 +615,7 @@ fn classify_push(args: &[String], dir: Option<String>) -> Option<Trigger> {
             let branch = (dst != "HEAD").then(|| dst.to_string());
             Some(Trigger::Push {
                 dir,
+                remote,
                 src: src.to_string(),
                 branch,
             })
@@ -648,8 +662,8 @@ fn parse_pr(pr: &Value) -> Option<Pr> {
 const PR_FIELDS: &str = "number,baseRefName,headRefName,state,headRefOid";
 
 impl Lookup for Live {
-    fn origin_repo(&self, dir: &str, deadline: Instant) -> Option<String> {
-        github_repo(&git(dir, &["remote", "get-url", "origin"], deadline)?)
+    fn remote_repo(&self, dir: &str, remote: &str, deadline: Instant) -> Option<String> {
+        github_repo(&git(dir, &["remote", "get-url", remote], deadline)?)
     }
 
     fn current_branch(&self, dir: &str, deadline: Instant) -> Option<String> {

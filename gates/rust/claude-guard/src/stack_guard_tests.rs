@@ -33,7 +33,7 @@ struct Fake {
 }
 
 impl Lookup for Fake {
-    fn origin_repo(&self, _dir: &str, _deadline: Instant) -> Option<String> {
+    fn remote_repo(&self, _dir: &str, _remote: &str, _deadline: Instant) -> Option<String> {
         Some(REPO.into())
     }
     fn current_branch(&self, _dir: &str, _deadline: Instant) -> Option<String> {
@@ -127,6 +127,7 @@ fn classifies_the_stack_commands_and_nothing_else() {
         classify_all("git -C ../wt push -u origin HEAD:feat/b"),
         vec![Trigger::Push {
             dir: Some("../wt".into()),
+            remote: "origin".into(),
             src: "HEAD".into(),
             branch: Some("feat/b".into()),
         }]
@@ -262,6 +263,18 @@ fn push_with_commits_already_on_main_is_denied() {
     let reason = run("git push", &fake).unwrap();
     assert!(reason.contains("2 commit(s)"), "{reason}");
     assert!(reason.contains("git rebase origin/main"), "{reason}");
+}
+
+#[test]
+fn push_to_a_named_remote_compares_against_that_remote() {
+    let fake = Fake {
+        branch: Some("feat/b"),
+        upstream_dupes: 1,
+        ..Fake::default()
+    };
+    let reason = run("git push upstream feat/b", &fake).unwrap();
+    assert!(reason.contains("git fetch upstream main"), "{reason}");
+    assert!(reason.contains("git rebase upstream/main"), "{reason}");
 }
 
 #[test]
