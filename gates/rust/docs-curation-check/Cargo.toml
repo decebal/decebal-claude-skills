@@ -1,0 +1,23 @@
+# docs-curation-check — the docs tree holds current truth, and stays small.
+#
+# Checks a repo's documentation against the folders it declares as living:
+# no file outside them (bar named exceptions), no dated file names where the
+# repo forbids them, a file-count ceiling, an index line cap, and every
+# relative link resolving. A living doc whose `Owns:` paths changed without it
+# is reported as possible drift.
+[package]
+name = "docs-curation-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "docs-curation-check"
+path = "src/main.rs"
+
+[dependencies]
+gates-config = { workspace = true }
+
+[lints]
+workspace = true
