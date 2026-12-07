@@ -59,6 +59,21 @@ fn still_denies_unreviewed_terraform_mutation() {
 }
 
 #[test]
+fn a_saved_plan_does_not_carry_a_chained_mutation() {
+    assert!(is_deny(
+        "terraform apply p.tfplan && terraform apply -auto-approve"
+    ));
+    assert!(is_deny("terraform apply p.tfplan; terraform destroy"));
+    assert!(is_deny(
+        "terraform apply p.tfplan && gsutil rm gs://bucket/x"
+    ));
+    assert!(is_deny("terraform apply p.tfplan; terraform state rm x"));
+    assert!(is_ask(
+        "terraform apply a.tfplan && terraform apply b.tfplan"
+    ));
+}
+
+#[test]
 fn terraform_plan_is_read_only() {
     assert_eq!(verdict("terraform -chdir=infra/dev plan"), None);
 }
