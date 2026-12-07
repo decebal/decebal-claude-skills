@@ -17,3 +17,4 @@ ritual-full/SKILL.md: No fourth round without their answer
 ritual/references/spec.md: Never hand the user the command
 ritual/SKILL.md: prove-it runs on every Review
 ritual/references/review.md: a forged prove-it is committed on the feature PR
+ritual/SKILL.md: Never commit a brief, a design review, a plan, a code review, a reflect report

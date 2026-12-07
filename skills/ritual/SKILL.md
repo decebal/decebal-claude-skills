@@ -5,8 +5,8 @@ description: "The one flow from an idea to a shipped change: Think, Spec, Plan, 
 
 # ritual
 
-One flow for planned work. A flow is one Chronis epic; every step hands the next one a file,
-and the epic's description names each file. `cos`
+One flow for planned work. A flow is one Chronis epic; every step hands the next one its output,
+and the epic's description holds or names each one. `cos`
 ([chief-of-staff](https://github.com/decebal/chief-of-staff-v2), optional) reads every flow on
 the machine and shows which step it is in (`cos flows`); every step also works without it.
 
@@ -48,22 +48,68 @@ A bug fix with a clear reproduction skips Think and Spec: investigate with
 
 Report the step in one line before acting: `ritual: <repo> <epic> is at <step> because <fact>`.
 
+## What the repo keeps
+
+The process is recorded in Chronis; the repo keeps only what a reader of the product needs after
+the merge. A flow commits exactly two kinds of document:
+
+- **One ADR**, `docs/adr/NNNN-<slug>.md` in the repo's ADR format: the approved design. It is the
+  file Spec reviews and approves and the file the drift check digests. One per flow; a decision
+  that needs a second ADR is a second flow. The one exception is an ADR that supersedes it to fix
+  drift found in Reflect ([reflect.md](references/reflect.md#drift-check)).
+- **The product docs the feature changes**: the existing page a user or operator reads for that
+  area (`docs/product/`, `docs/reference/`, a guide, the README), edited to say what the feature
+  does for them and where it sits in the product. A new page only when no page covers the area.
+
+Never commit a brief, a design review, a plan, a code review, a reflect report, a `Status:` line
+on a flow doc, or any `docs/plans/` / `docs/proposals/` / `docs/reports/` file for a flow. Those
+are the flow's history, and they live in Chronis on the flow record, where they stay readable and
+leave nothing in `docs/` to go stale. `pr-proof` evidence follows its own rule (the PR, or the
+repo's evidence folder), never a flow doc.
+
+## The flow record
+
+The history goes on a **flow record**: one Chronis task beside the epic, created in Think and
+closed at once. It has no parent, so it is never a bead and never in `cn ready`, and a closed task
+still takes appends. The epic keeps its goal and its `ritual-` lines, so the `cn show <epic>`
+every step runs stays short.
+
+```bash
+cn task create "<Name>: flow record" --toon --description "Flow record of <epic>."   # → <record>
+cn done <record> --toon --reason "Flow record of <epic>; appended to until Reflect"
+cn task edit <epic> --append-description "ritual-record: <record>" --toon
+```
+
+Append each step's output as one section headed `## <Step>: <what>`:
+
+```bash
+cn task edit <record> --toon --append-description "$(cat <<'EOF'
+## Spec: design review a, round 1
+…
+EOF
+)"
+```
+
+`cn show <record> --toon` then reads as the flow from brief to report.
+
 ## What the steps hand over
 
 | Step | Writes | Names it on the epic as |
 |---|---|---|
-| Think | `docs/plans/YYYY-MM-DD-<slug>-brief.md` | `ritual-brief: <path>` |
-| Spec | the flow's branch; `…-design.md` and two `…-design-review-*.md` committed on it | `ritual-branch: <branch>`, `ritual-design: <path>`, then `ritual-approved: …` (written by `cos ritual approve`, on the user's decision) |
-| Plan | `…-plan.md` (PRD, gates, testing trophy) on the branch; beads under the epic | `ritual-plan: <path>` |
-| Build | commits on the branch | the beads, closed with a reason |
-| Review | `…-code-review.md` with the repo's prove-it verdict, or a review on the PR; a forged `prove-it` skill when the repo had none | `ritual-review: <path or PR> clean` or `… findings` |
+| Think | the epic; the brief on the flow record | `ritual-record: <record>`, `ritual-brief: record` |
+| Spec | the flow's branch; the ADR committed on it; testing, confidence, acceptance and two design reviews on the record | `ritual-branch: <branch>`, `ritual-design: docs/adr/NNNN-<slug>.md`, then `ritual-approved: …` (written by `cos ritual approve`, on the user's decision) |
+| Plan | the plan (gates, testing trophy) on the record; beads under the epic | `ritual-plan: record` |
+| Build | commits on the branch, the product-doc edit among them | the beads, closed with a reason |
+| Review | the prove-it verdict as a review on the PR, or on the record; a forged `prove-it` skill when the repo had none | `ritual-review: <PR URL or record> clean` or `… findings` |
 | Ship | the PR and its evidence (`pr-proof`, `allstack check` receipts) | `ritual-pr: <url>`, then after the merge `ritual-shipped: <commit>` |
-| Reflect | `docs/reports/YYYY-MM-DD-<slug>.md` | `ritual-report: <path>` |
+| Reflect | the report on the record; a drift fix to the ADR or product doc, if any | `ritual-report: record` |
 
-Name a file with `cn task edit <epic> --append-description "ritual-<key>: <value>" --toon`; the
-newest line of each key wins. An epic with no `ritual-` line is a legacy flow from before the
-ritual, and `cos flows` reads its step from its beads alone. Every new file under `docs/` gets a
-line in the repo's docs index in the same commit.
+Name an output with `cn task edit <epic> --append-description "ritual-<key>: <value>" --toon`;
+the newest line of each key wins. `cos flows` reads most keys for presence only, so `record` is a
+valid value; it parses the last word of `ritual-review:` (`clean` or `findings`) and the path and
+digest of `ritual-approved:`. An epic with
+no `ritual-` line is a legacy flow from before the ritual, and `cos flows` reads its step from its
+beads alone. The ADR gets its line in the ADR index in the same commit.
 
 ## The gates
 
@@ -152,7 +198,8 @@ write each report from their output yourself.
 | Spec | native draft; two fresh-context reviewers ([spec.md](references/spec.md)) | `egm-draft`, `egm-review`, `egm-resolve` or `egm-review-loop` | user asks for EGM |
 | Reflect | drift compared by hand ([reflect.md](references/reflect.md)) | `egm-drift-report` | user asks for EGM |
 
-Move `concepts_brief.md` and `design_draft.md` to the dated paths above and index them.
+EGM writes both in its working directory. Append `concepts_brief.md` to the flow record as the
+brief, turn `design_draft.md` into the flow's ADR on the branch, then delete both files there.
 
 ## Graphs
 
@@ -172,9 +219,12 @@ describes, and read it before Build or Ship.
   its own empty store that dies with it. Before `cn task create`, confirm
   `git rev-parse --git-common-dir` and `git rev-parse --git-dir` print the same directory; if not,
   run it from the main checkout. A repo without `.chronis/` runs `cn init` first.
-- **The files live on the flow's branch,** cut at the start of Spec in its own worktree. The
-  design, its reviews and the plan are committed there and merge with the feature's PR. `cos`
-  reads the design from that branch while it exists.
+- **The ADR lives on the flow's branch,** cut at the start of Spec in its own worktree. It is
+  committed there and merges with the feature's PR, with the code and the product-doc edit. `cos`
+  reads it from that branch while it exists. Everything else the flow writes lives on the epic
+  and its flow record.
+- **Chronis is local unless synced.** The flow record is the only copy of the flow's history; run
+  `cn sync` where the repo has a remote Core, and never delete `.chronis/` to tidy a checkout.
 - `cos ritual check` and `cos ritual approve` find the epic's store from a worktree too: `--repo`
   defaults to the main checkout.
 

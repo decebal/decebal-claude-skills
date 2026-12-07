@@ -18,7 +18,8 @@ when splitting is worth it and when it costs more in merge than it saves.
 ## Stage 1: Spec and Plan
 
 Invoke with: "create a prd for [feature]" or "ritual spec [feature]". The `ritual`
-skill writes the approved design and then the plan under `docs/plans/`.
+skill commits the approved design as the flow's ADR under `docs/adr/` and appends the plan to
+the epic's Chronis flow record.
 
 **Key pattern:** Two-tier quality gates, in the plan
 - **Epic-level** — Run once at end (e.g., full E2E test suite)
