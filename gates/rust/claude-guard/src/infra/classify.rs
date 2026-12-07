@@ -93,15 +93,11 @@ pub fn classify(text: &str) -> Option<Verdict> {
     if m(r"(add-iam-policy-binding|remove-iam-policy-binding|set-iam-policy)") {
         return deny("IAM change on a live resource — propose it for manual/CI run");
     }
-    // A saved plan applies exactly what was already shown, so the user approves
-    // it in the permission prompt. A bare apply or a destroy decides its changes
-    // at run time, with nothing reviewed.
-    if m(r"terraform +(-chdir=[^ ]+ +)?apply +(-[a-z-]+(=[^ ]+)? +)*[^ -][^ ]*\.tfplan( |$)")
-        && !m(r"-destroy")
+    // A bare apply or a destroy decides its changes at run time, with nothing
+    // reviewed. A saved-plan apply is asked about below, after every deny.
+    if m(r"terraform +(-chdir=[^ ]+ +)?destroy")
+        || (m(r"terraform +(-chdir=[^ ]+ +)?apply") && !only_saved_plan_applies(&t))
     {
-        return ask("terraform apply of a saved plan — approve only if you reviewed that plan");
-    }
-    if m(r"terraform +(-chdir=[^ ]+ +)?(apply|destroy)") {
         return deny(
             "terraform apply/destroy mutates real infra — propose it (terraform plan is fine)",
         );
@@ -144,6 +140,11 @@ pub fn classify(text: &str) -> Option<Verdict> {
     }
 
     // --- ask ----------------------------------------------------------------
+    // A saved plan applies exactly what was already shown, so the user approves
+    // it in the permission prompt.
+    if only_saved_plan_applies(&t) {
+        return ask("terraform apply of a saved plan — approve only if you reviewed that plan");
+    }
     if m(r"(make +[^&|]*publish-prod|publish:prod|publish-prod\.sh)") {
         return ask("local prod publish (CI-only here, no laptop fallback) — confirm you mean it");
     }
@@ -200,6 +201,24 @@ pub fn classify(text: &str) -> Option<Verdict> {
         return ask("switching gcloud project silently re-aims every later command; confirm");
     }
     None
+}
+
+/// Every `terraform apply` in the command names a saved plan, checked per
+/// chained command, so a bare apply after a reviewed one is still denied.
+fn only_saved_plan_applies(text: &str) -> bool {
+    let apply = cached(r"terraform +(-chdir=[^ ]+ +)?apply( |$)");
+    let saved = cached(
+        r"^ *terraform +(-chdir=[^ ]+ +)?apply +(-[a-z-]+(=[^ ]+)? +)*[^ -][^ ]*\.tfplan *$",
+    );
+    let applies: Vec<&str> = text
+        .split(['&', '|', ';', '\n', '(', ')'])
+        .filter(|command| apply.is_match(command))
+        .collect();
+
+    !applies.is_empty()
+        && applies
+            .iter()
+            .all(|command| saved.is_match(command) && !command.contains("-destroy"))
 }
 
 /// Does this text mutate anything, by the HOOK's definition?
