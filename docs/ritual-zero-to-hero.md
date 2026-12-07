@@ -34,8 +34,9 @@ flowchart LR
 
 - **One flow, one epic.** The epic's description carries `ritual-<key>: <value>` lines; the newest
   line of each key wins.
-- **A file per step.** Brief, design, design review, plan, code review, PR, report. Each lives in
-  the repo, under `docs/plans/` or `docs/reports/`, and is indexed.
+- **One ADR, the rest in Chronis.** The approved design is the flow's one ADR under `docs/adr/`;
+  the feature also edits the product docs it changes. Brief, design reviews, plan, code review and
+  report are appended to the epic's flow record, a closed Chronis task, and never committed.
 - **Gates.** Spec to Plan needs an approved, unchanged design. Build to Review needs every bead
   done and tests run. Review to Ship needs a clean fresh-context review newer than the last change.
 - **One human approval.** A person approves the design. Nothing else in the flow waits on a
@@ -226,31 +227,39 @@ The skill reports the step in one line (`ritual: hello <epic> is at think becaus
 and works through the steps below. The commands are what it runs; you only answer its questions,
 the approval among them.
 
-**Think.** It asks one question per message, writes
-`docs/plans/2026-11-11-share-flag-brief.md`, and creates the epic in the main checkout:
+**Think.** It asks one question per message, then creates the epic and its flow record in the
+main checkout, the brief on the record. No file is written:
 
 ```sh
-cn task create "Share flag" --type epic --toon --description $'Post the greeting to the configured webhook.\n\nritual-brief: docs/plans/2026-11-11-share-flag-brief.md'
+cn task create "Share flag" --type epic --toon --description "Post the greeting to the configured webhook."
+cn task create "Share flag: flow record" --toon --description $'Flow record of t-561aed.\n\n## Think: brief\n…'
+cn done t-7b20c4 --toon --reason "Flow record of t-561aed; appended to until Reflect"
+cn task edit t-561aed --toon --append-description $'ritual-record: t-7b20c4\nritual-brief: record'
 ```
 
-Output: `created:epic:t-561aed:Share flag` (ids are random).
+Output: `created:epic:t-561aed:Share flag`, `created:task:t-7b20c4:Share flag: flow record` (ids
+are random).
 
-**Spec.** It cuts the flow's branch in its own worktree, names it, drafts the design, has two
-fresh-context reviewers write `…-design-review-a.md` and `…-design-review-b.md`, each with
-`verdict: clean`, and names the design:
+**Spec.** It cuts the flow's branch in its own worktree, names it, drafts the design as the flow's
+ADR (`docs/adr/0007-share-flag.md`, the next free number), appends testing, confidence and
+acceptance to the record, has two fresh-context reviewers write their reviews to the untracked
+`$(git rev-parse --path-format=absolute --git-common-dir)/ritual/t-561aed/`, each with
+`verdict: clean`, appends both to
+the record, and names the ADR:
 
 ```sh
 git worktree add -b feat/share-flag ../hello-share-flag origin/main
 cn task edit t-561aed --append-description "ritual-branch: feat/share-flag" --toon
-cn task edit t-561aed --append-description "ritual-design: docs/plans/2026-11-11-share-flag-design.md" --toon
+cn task edit t-561aed --append-description "ritual-design: docs/adr/0007-share-flag.md" --toon
 ```
 
-Each edit prints `ok:edited:t-561aed`. Then it names the design, its digest and both verdicts,
+Each edit prints `ok:edited:t-561aed`. Then it names the ADR, its digest and both verdicts,
 and asks whether to approve. Approval is your decision; you answer in the conversation, for
 example "approve the share-flag design", and Claude runs the command:
 
 ```sh
-cos ritual approve t-561aed docs/plans/2026-11-11-share-flag-design.md --by "Your Name" --review docs/plans/2026-11-11-share-flag-design-review-b.md --yes
+R="$(git rev-parse --path-format=absolute --git-common-dir)/ritual/t-561aed"
+cos ritual approve t-561aed docs/adr/0007-share-flag.md --by "Your Name" --review "$R/design-review-b.md" --yes
 ```
 
 It appends `ritual-approved: <path> sha256:<hex> by Your Name`, runs `cn approve`, and Claude
@@ -264,7 +273,8 @@ computes `shasum -a 256 <design>`, appends the same line and runs `cn approve t-
 cos ritual check t-561aed
 ```
 
-Exit 0, then it writes `…-plan.md`, names it (`ritual-plan:`), and cuts beads as a graph:
+Exit 0, then it appends the plan to the record (`ritual-plan: record`), with one story for the
+README's usage section, and cuts beads as a graph:
 
 ```sh
 cn task create "US-001: read webhook URL from config" --parent t-561aed --priority p1 --toon --description "As a user ..."
@@ -279,17 +289,18 @@ Only US-001 is ready; US-002 shows `blocked_by` US-001.
 
 **Review.** `hello` has no `.claude/skills/prove-it/SKILL.md`, so Claude runs
 `/forge-prove-it --host claude --dry-run`, then `/forge-prove-it --host claude --no-interview`,
-and keeps the `UNVERIFIED:` lines for the PR body. A fresh-context reviewer reads the design, the
+and keeps the `UNVERIFIED:` lines for the PR body. A fresh-context reviewer reads the ADR, the
 diff and the repo, runs the feature (each command as an `allstack check` receipt), runs the new
-prove-it on the PR range, and writes `…-code-review.md`:
-`ritual-review: docs/plans/2026-11-11-share-flag-code-review.md clean`.
+prove-it on the PR range, and appends its review to the record:
+`ritual-review: record clean`.
 
-**Ship.** One commit (the forged prove-it included), `pr-proof` evidence, one PR whose body lists
-the open questions: `ritual-pr: <url>`. After the merge:
+**Ship.** One commit (the ADR, the code, the README edit and the forged prove-it), `pr-proof`
+evidence, one PR whose body lists the open questions: `ritual-pr: <url>`. After the merge:
 `ritual-shipped: <merge commit>`.
 
-**Reflect.** `docs/reports/2026-11-11-share-flag.md`, `ritual-report: <path>`, then
-`cn done t-561aed --toon --reason "Shipped in <PR>; report at <path>"`.
+**Reflect.** The report appended to the record, `ritual-report: record`, then
+`cn done t-561aed --toon --reason "Shipped in <PR>; ADR docs/adr/0007-share-flag.md"`. No PR,
+unless the ADR or the README drifted from the code.
 
 At the end `cn show t-561aed --toon` reads like this (the description is one line with `\n`
 escapes; wrapped here):
@@ -298,13 +309,12 @@ escapes; wrapped here):
 id:t-561aed
 type:epic
 title:Share flag
-description:Post the greeting to the configured webhook.\n\nritual-brief: docs/plans/2026-11-11-share-flag-brief.md
-  \nritual-branch: feat/share-flag\nritual-design: docs/plans/2026-11-11-share-flag-design.md
-  \nritual-approved: docs/plans/2026-11-11-share-flag-design.md sha256:<hex> by Your Name
-  \nritual-plan: docs/plans/2026-11-11-share-flag-plan.md
-  \nritual-review: docs/plans/2026-11-11-share-flag-code-review.md clean
+description:Post the greeting to the configured webhook.\nritual-record: t-7b20c4\nritual-brief: record
+  \nritual-branch: feat/share-flag\nritual-design: docs/adr/0007-share-flag.md
+  \nritual-approved: docs/adr/0007-share-flag.md sha256:<hex> by Your Name
+  \nritual-plan: record\nritual-review: record clean
   \nritual-pr: https://github.com/<you>/hello/pull/1\nritual-shipped: <merge commit>
-  \nritual-report: docs/reports/2026-11-11-share-flag.md
+  \nritual-report: record
 priority:p2
 status:done
 ---
@@ -316,8 +326,12 @@ status:done
 …|task.updated
 ```
 
-The lines through `ritual-design:`, the bead table and `cos ritual check` printing `unapproved`
-were observed in a scratch repo; the later lines follow the same `--append-description` form.
+`cn show t-7b20c4 --toon` holds the flow's history: `## Think: brief`, `## Spec: testing,
+confidence, acceptance`, each `## Spec: design review`, `## Plan`, `## Review` and
+`## Reflect: what shipped`, in order.
+
+The bead table and `cos ritual check` printing `unapproved` were observed in a scratch repo when
+each step still wrote a file; the descriptions above follow the current layout and were not re-run.
 
 ## 5. Same flow, `ritual-full`
 
@@ -335,10 +349,11 @@ Ask: "ritual full: hello --share posts the greeting to the configured webhook". 
    `graphify query` on the config and HTTP modules. Clarifying questions go to
    `ritual-feedback decide` first; you are asked only when its confidence is below 0.50.
 4. **Spec.** Claude drafts the design with the Semantic ISA section (below). Two reviewer agents
-   in separate fresh contexts, each given only `docs/plans/2026-11-11-share-flag-design.md` and
+   in separate fresh contexts, each given only `docs/adr/0007-share-flag.md`, the record's
+   `## Spec:` section text and
    the repo root; one may be a hired Goldfish
-   (`cos agents spawn --role ritual-goldfish --repo ../hello-share-flag --prompt "Review docs/plans/2026-11-11-share-flag-design.md"`;
-   not run for this guide). Findings are resolved in the design and both reviews re-run, at most
+   (`cos agents spawn --role ritual-goldfish --repo ../hello-share-flag --prompt "Review docs/adr/0007-share-flag.md"`;
+   not run for this guide). Findings are resolved in the ADR and both reviews re-run, at most
    three rounds, until clean on the same digest; then `cos ritual check` and your approval, as in
    section 4.
 5. **Plan.** Each sink gets a bead whose done-when is its VERIFY test.

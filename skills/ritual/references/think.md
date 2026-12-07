@@ -1,7 +1,7 @@
 # Think
 
-Turn an idea into a brief worth designing. Output: `docs/plans/YYYY-MM-DD-<slug>-brief.md` and a
-Chronis epic that names it.
+Turn an idea into a brief worth designing. Output: a Chronis epic and its flow record, the brief
+on the record. No file: the brief is process, and it lives in Chronis.
 
 Think runs here, in conversation. EGM's `egm-brainstorm` replaces the process below only when the
 user asks for EGM ([Opt-in: EGM](../SKILL.md#opt-in-egm)).
@@ -22,7 +22,7 @@ user asks for EGM ([Opt-in: EGM](../SKILL.md#opt-in-egm)).
 ## The brief
 
 ```markdown
-# <Name>: brief
+## Think: brief
 
 Date: YYYY-MM-DD.
 
@@ -42,20 +42,28 @@ What must stay true: performance, security, compatibility, the stack.
 Each with its confidence tier (rock, sand, water) and what would move it up.
 ```
 
-## The epic
+## The epic and its record
 
-Create it when the brief exists, so the flow is visible from the start. Create it in the repo's
-main checkout: if `git rev-parse --git-common-dir` and `git rev-parse --git-dir` differ, you are in
-a linked worktree whose store dies with it. A repo without `.chronis/` runs `cn init` first.
+Create both when the brief is agreed, so the flow is visible from the start. Create them in the
+repo's main checkout: if `git rev-parse --git-common-dir` and `git rev-parse --git-dir` differ,
+you are in a linked worktree whose store dies with it. A repo without `.chronis/` runs `cn init`
+first.
 
 ```bash
 cn task create "<Name>" --type epic --toon \
-  --description "$(cat <<'EOF'
-<one-paragraph goal from the brief>
+  --description "<one-paragraph goal from the brief>"                          # → <epic>
+cn task create "<Name>: flow record" --toon --description "$(cat <<'EOF'
+Flow record of <epic>.
 
-ritual-brief: docs/plans/YYYY-MM-DD-<slug>-brief.md
+## Think: brief
+<the brief above>
 EOF
-)"
+)"                                                                             # → <record>
+cn done <record> --toon --reason "Flow record of <epic>; appended to until Reflect"
+cn task edit <epic> --toon --append-description "$(printf 'ritual-record: %s\nritual-brief: record' <record>)"
 ```
+
+The record is closed at birth so it never shows in `cn ready`; it still takes appends
+([The flow record](../SKILL.md#the-flow-record)). Never write the brief to `docs/`.
 
 Then the next step is Spec ([spec.md](spec.md)).

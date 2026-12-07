@@ -39,7 +39,7 @@ the migration or a mistake in the doc you are reading.
 
 ## tasks/ — PRDs and snapshots
 
-The `tasks/` directory holds older PRDs and snapshots; `ritual` writes its designs and plans under `docs/plans/` instead. By default it's gitignored in the monorepo. For projects where PRDs should be tracked:
+The `tasks/` directory holds older PRDs and snapshots; `ritual` commits only an ADR under `docs/adr/` and keeps its brief, reviews and plan on a Chronis flow record beside the epic. By default it's gitignored in the monorepo. For projects where PRDs should be tracked:
 
 ```bash
 # Remove tasks/ from .gitignore, or track specific files:

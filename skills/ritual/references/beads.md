@@ -30,7 +30,7 @@ cn task edit <epic> --toon --append-description "$(cat <<'EOF'
 
 ## Epic quality gates (run once, when every bead is done)
 - [ ] the repo's CI entrypoint passes
-- [ ] testing trophy complete: every layer in the plan file covered
+- [ ] testing trophy complete: every layer in the record's plan covered
 EOF
 )"
 

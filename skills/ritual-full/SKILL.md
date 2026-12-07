@@ -110,17 +110,21 @@ with `installed` where you installed it and `failed (<command>: <error>)` where 
 
 | Step | On by default | Hands over (in addition to ritual's) |
 |---|---|---|
-| Think | brief in conversation; `allstack recall` on the idea's topic; `graphify query` on the modules the idea touches | recall hits and graph nodes cited in the brief |
-| Spec | native draft; a **Semantic ISA** section; two fresh-context reviewer agents; `cos ritual check` when `cos` is installed | design with ISA section; two review files |
-| Plan | one bead per ISA sink whose done-when is its VERIFY test; graph read back ([graph.md](../ritual/references/graph.md)) | plan with the ISA test matrix as trophy rows |
+| Think | brief in conversation; `allstack recall` on the idea's topic; `graphify query` on the modules the idea touches | recall hits and graph nodes cited in the brief on the flow record |
+| Spec | native draft; a **Semantic ISA** section; two fresh-context reviewer agents; `cos ritual check` when `cos` is installed | ADR with ISA section; two reviews on the record |
+| Plan | one bead per ISA sink whose done-when is its VERIFY test; graph read back ([graph.md](../ritual/references/graph.md)) | the record's plan with the ISA test matrix as trophy rows |
 | Build | `cos agents spawn --role builder` (or a fresh subagent) per ready bead, own worktree; gates as `allstack check` receipts; claude-guard hooks on | ISA matrix rows as real tests |
-| Review | a fresh-context reviewer runs the repo's prove-it, forged first if missing ([review.md](../ritual/references/review.md)); sink-to-VERIFY check | code review naming each sink's VERIFY at file:line |
+| Review | a fresh-context reviewer runs the repo's prove-it, forged first if missing ([review.md](../ritual/references/review.md)); sink-to-VERIFY check | review on the PR naming each sink's VERIFY at file:line |
 | Ship | `pr-proof` evidence and `allstack check` receipts; one PR, one commit ([ship.md](../ritual/references/ship.md)) | the evidence report |
-| Reflect | drift compared by hand on the design; new-sink check; `allstack remember --kind review` on the report | report under `docs/reports/` |
+| Reflect | drift compared by hand on the ADR and product docs; new-sink check; `allstack remember --kind decision` on the ADR | report on the record |
+
+Same as ritual: the repo keeps one ADR and the product docs the feature changes, nothing else
+([What the repo keeps](../ritual/SKILL.md#what-the-repo-keeps)).
 
 ## Spec: the Semantic ISA section
 
-Every design gets a `## Semantic ISA` section, written with semantic-isa's DESIGN mode
+Every ADR gets a `## Semantic ISA` section (items 1 to 5; the test matrix, item 6, goes in the
+flow record's `## Spec:` section for Plan), written with semantic-isa's DESIGN mode
 ([SKILL.md](../semantic-isa/SKILL.md), [template](../semantic-isa/references/isa-template.md))
 and scaled to the change:
 
@@ -140,12 +144,13 @@ like any other; an inventory that misses a side effect visible in the code is a 
 
 ## Spec: two reviewers, one approval
 
-Two reviewer agents, each spawned in a fresh context with only the design path and the repo root,
-never see each other's output. Each writes its own review file with a `verdict:` line (format in
+Two reviewer agents, each spawned in a fresh context with only the ADR path, the record's
+`## Spec:` section text and the repo root (never the record id, which holds the other side's
+review), never see each other's output. Each writes its own review with a `verdict:` line to
+the flow's untracked scratch directory and appends it to the flow record (format and paths in
 [spec.md](../ritual/references/spec.md)); a hired `ritual-goldfish` may be one of the two.
-Approval needs both clean against the same design digest; point the approval (`cos ritual approve
---review`, or the `ritual-approved:` line without `cos`) at the later one and name the other in
-the design's review history.
+Approval needs both clean against the same ADR digest; point the approval (`cos ritual approve
+--review`, or the `ritual-approved:` line without `cos`) at the later one.
 
 The approval is the user's, asked in conversation: name the design, its digest and both
 verdicts, and ask whether to approve. On their yes, run `cos ritual approve … --yes` yourself and
@@ -158,8 +163,8 @@ Past flows ran 11 and 17 review rounds; from about round 5 each fresh reviewer c
 round's findings and found new `should` items about test placement, which are Plan detail. So:
 
 1. **Round 1:** both reviewers review the whole design.
-2. **Rounds 2 and 3:** each fresh reviewer gets the design and only its own side's previous
-   review file (`-a` or `-b`), never the other side's, confirms each earlier finding is closed,
+2. **Rounds 2 and 3:** each fresh reviewer gets the ADR and only its own side's previous
+   review (`-a` or `-b`), never the other side's, confirms each earlier finding is closed,
    and raises new findings at `blocking` only. A `should` or `nit` it would have raised goes
    under a `## Carried to Plan` heading after its numbered findings, and the Plan turns each into
    a task. A review is `clean` when nothing blocking is open.
@@ -183,8 +188,9 @@ that the design does not list is drift: back to Spec.
 
 ## Reflect: new sinks
 
-Diff the shipped code's side effects against the design's inventory. A new sink, or one whose
-VERIFY changed, goes in the report's Drift section and in the design, in the same change.
+Diff the shipped code's side effects against the ADR's inventory. A new sink, or one whose
+VERIFY changed, goes in the report's Drift section on the flow record and in the drift fix to the ADR
+([reflect.md](../ritual/references/reflect.md#drift-check)).
 
 ## Everything else
 
