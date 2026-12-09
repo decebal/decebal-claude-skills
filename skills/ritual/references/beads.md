@@ -44,8 +44,6 @@ As a <user>, I want <capability> so that <benefit>.
 - [ ] <verifiable criterion>
 - [ ] All tests green: <command>
 
-Mark each item [x] as you complete it. Only close when all are checked.
-
 Work organization: part of epic <epic>, branch <type>/<slug>. Commit on that one branch.
 No PR for this bead alone. Do not squash, amend or force-push the branch; the orchestrator
 collapses it once at the end.

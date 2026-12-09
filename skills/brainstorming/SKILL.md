@@ -1,6 +1,6 @@
 ---
 name: brainstorming
-description: "You MUST use this before any creative work - creating features, building components, adding functionality, or modifying behavior. Explores user intent, requirements and design before implementation."
+description: "Turns a rough idea into a design through one-question-at-a-time dialogue: purpose, constraints, 2-3 approaches with a recommendation, then the design. Use when the user wants to explore or shape an idea before building, or says brainstorm, think this through, or shape this."
 ---
 
 # Brainstorming Ideas Into Designs
@@ -9,7 +9,7 @@ description: "You MUST use this before any creative work - creating features, bu
 
 Help turn ideas into fully formed designs and specs through natural collaborative dialogue.
 
-Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design in small sections (200-300 words), checking after each section whether it looks right so far.
+Start by understanding the current project context, then ask questions one at a time to refine the idea. Once you understand what you're building, present the design and ask once whether it holds.
 
 ## The Process
 
@@ -26,22 +26,17 @@ Start by understanding the current project context, then ask questions one at a 
 - Lead with your recommended option and explain why
 
 **Presenting the design:**
-- Once you believe you understand what you're building, present the design
-- Break it into sections of 200-300 words
-- Ask after each section whether it looks right so far
 - Cover: architecture, components, data flow, error handling, testing
-- Be ready to go back and clarify if something doesn't make sense
+- Go back and clarify if something doesn't make sense
 
 ## After the Design
 
 **Documentation:**
 - Write the validated design to `docs/plans/YYYY-MM-DD-<topic>-design.md`
-- Use elements-of-style:writing-clearly-and-concisely skill if available
-- Commit the design document to git
 - Register in the per-repo `.prime/` graph (see "Prime Indexing" below)
 
 **Prime Indexing:**
-After writing the design doc, register it as a node so `/create-prompt`, `create-plans`, and future brainstorming sessions can recall it:
+After writing the design doc, register it as a node so `/create-prompt`, ritual, and future brainstorming sessions can recall it:
 
 1. **Before starting the dialogue** (at the very beginning of the brainstorm, when the user's initial idea is known), call `mcp__prime__prime_recall { text: <user's stated idea>, top_k: 5, depth: 1 }` without `node_type` filter — surface ANY related prior work (brainstorms, plans, prompts) in this codebase. If matches above ~0.75 exist, mention them inline before asking the first question:
 
@@ -60,10 +55,7 @@ After writing the design doc, register it as a node so `/create-prompt`, `create
 
 Best-effort: Prime failures don't block git commit or implementation handoff. Requires `allsource-prime ≥ 0.21.3`.
 
-**Implementation (if continuing):**
-- Ask: "Ready to set up for implementation?"
-- Use superpowers:using-git-worktrees to create isolated workspace
-- Use superpowers:writing-plans to create detailed implementation plan
+**Implementation (if continuing):** hand the design to `ritual` (Spec, then Plan).
 
 ## Key Principles
 
@@ -71,5 +63,4 @@ Best-effort: Prime failures don't block git commit or implementation handoff. Re
 - **Multiple choice preferred** - Easier to answer than open-ended when possible
 - **YAGNI ruthlessly** - Remove unnecessary features from all designs
 - **Explore alternatives** - Always propose 2-3 approaches before settling
-- **Incremental validation** - Present design in sections, validate each
 - **Be flexible** - Go back and clarify when something doesn't make sense
