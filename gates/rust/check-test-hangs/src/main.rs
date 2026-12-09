@@ -14,6 +14,12 @@
 //! [test-hangs.services]
 //! paths  = ["services/"]
 //! checks = ["sleeps"]
+//!
+//! # Optional. `allow_marker = "false"` leaves no line able to opt out; `policy`
+//! # is the document the failure message points at.
+//! [test-hangs-options]
+//! allow_marker = "false"
+//! policy       = "docs/decisions/test-hang-prevention.md"
 //! ```
 //!
 //! The second tier is the interesting one. A suite that stands up real test
@@ -53,6 +59,11 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+
+    let honour_marker = cfg.string("test-hangs-options.allow_marker") != Some("false");
+    let policy = cfg
+        .string("test-hangs-options.policy")
+        .unwrap_or("rules/testing-gates.md");
 
     let tiers = cfg.tables_under("test-hangs");
     if tiers.is_empty() {
@@ -108,7 +119,7 @@ fn main() -> ExitCode {
             };
             scanned += 1;
             for pattern in &patterns {
-                violations.extend(scan(file, &content, pattern));
+                violations.extend(scan(file, &content, pattern, honour_marker));
             }
         }
     }
@@ -147,10 +158,15 @@ fn main() -> ExitCode {
          \x20 • an unbounded await -> wrap it in a timeout\n\
          \x20 • the socket IS the unit under test (ECONNREFUSED, port-in-use, real HTTP\n\
          \x20   framing) -> keep it bounded (ephemeral 127.0.0.1:0 + a read timeout, or a\n\
-         \x20   timeout wrapper) and add on, or directly above, the line:\n\
-         \x20       // {ALLOW_MARKER} <why a real socket, and why it cannot hang>\n\
-         \nFull policy: rules/testing-gates.md"
+         \x20   timeout wrapper)"
     );
+    if honour_marker {
+        eprintln!(
+            "\x20   and add on, or directly above, the line:\n\
+             \x20       // {ALLOW_MARKER} <why a real socket, and why it cannot hang>"
+        );
+    }
+    eprintln!("\nFull policy: {policy}");
     ExitCode::from(1)
 }
 

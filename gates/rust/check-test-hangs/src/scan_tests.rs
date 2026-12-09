@@ -15,6 +15,7 @@ fn flags_an_unbounded_socket_bind() {
         "a_tests.rs",
         "let l = TcpListener::bind(\"127.0.0.1:0\").unwrap();\n",
         &sockets(),
+        true,
     );
     assert_eq!(v.len(), 1);
     assert_eq!(v[0].line, 1);
@@ -26,7 +27,8 @@ fn flags_a_blocking_thread_sleep() {
         scan(
             "a_tests.rs",
             "thread::sleep(Duration::from_secs(1));\n",
-            &sleeps()
+            &sleeps(),
+            true
         )
         .len(),
         1
@@ -36,13 +38,13 @@ fn flags_a_blocking_thread_sleep() {
 #[test]
 fn a_marker_on_the_line_allows_it() {
     let src = "let l = TcpListener::bind(\"127.0.0.1:0\").unwrap(); // test-hang-allow: bounded\n";
-    assert!(scan("a_tests.rs", src, &sockets()).is_empty());
+    assert!(scan("a_tests.rs", src, &sockets(), true).is_empty());
 }
 
 #[test]
 fn a_marker_on_the_line_above_allows_it() {
     let src = "// test-hang-allow: ephemeral one-shot mock, read timeout 2s\nlet l = TcpListener::bind(\"127.0.0.1:0\").unwrap();\n";
-    assert!(scan("a_tests.rs", src, &sockets()).is_empty());
+    assert!(scan("a_tests.rs", src, &sockets(), true).is_empty());
 }
 
 #[test]
@@ -50,21 +52,27 @@ fn a_marker_two_lines_above_does_not_allow_it() {
     // Directly above, or on the line. Any wider and a marker drifts away from
     // what it excuses and starts covering code nobody read.
     let src = "// test-hang-allow: stale\n\nlet l = TcpListener::bind(\"127.0.0.1:0\").unwrap();\n";
-    assert_eq!(scan("a_tests.rs", src, &sockets()).len(), 1);
+    assert_eq!(scan("a_tests.rs", src, &sockets(), true).len(), 1);
 }
 
 #[test]
 fn a_prose_mention_in_a_comment_is_not_io() {
     let src = "// Drive it over a duplex instead of TcpStream::connect.\n *  thread::sleep is banned here.\n";
-    assert!(scan("a_tests.rs", src, &sockets()).is_empty());
-    assert!(scan("a_tests.rs", src, &sleeps()).is_empty());
+    assert!(scan("a_tests.rs", src, &sockets(), true).is_empty());
+    assert!(scan("a_tests.rs", src, &sleeps(), true).is_empty());
 }
 
 #[test]
 fn tokio_time_sleep_is_not_flagged() {
     // Virtual time is the recommended shape; flagging it would teach the wrong
     // lesson and the regex cannot tell paused from real anyway.
-    assert!(scan("a_tests.rs", "tokio::time::sleep(d).await;\n", &sleeps()).is_empty());
+    assert!(scan(
+        "a_tests.rs",
+        "tokio::time::sleep(d).await;\n",
+        &sleeps(),
+        true
+    )
+    .is_empty());
 }
 
 #[test]
@@ -81,4 +89,11 @@ fn production_and_vendored_files_are_out_of_scope() {
     assert!(!is_test_file("src/server.rs"));
     assert!(!is_test_file("target/debug/build/x/tests.rs"));
     assert!(!is_test_file("README.md"));
+}
+
+#[test]
+fn with_the_marker_off_a_marked_line_is_still_a_violation() {
+    let src = "// test-hang-allow: bounded\nlet l = TcpListener::bind(\"127.0.0.1:0\").unwrap(); // test-hang-allow: bounded\n";
+    assert!(scan("a_tests.rs", src, &sockets(), true).is_empty());
+    assert_eq!(scan("a_tests.rs", src, &sockets(), false).len(), 1);
 }

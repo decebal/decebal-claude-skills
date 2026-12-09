@@ -87,6 +87,19 @@ checks = ["sockets", "sleeps"]
 paths  = ["services/"]
 checks = ["sleeps"]
 
+# Optional. `allow_marker = "false"` makes the marker inert, so no line in a
+# scanned file can opt out. `policy` is the document the failure points at.
+[test-hangs-options]
+allow_marker = "true"
+policy       = "rules/testing-gates.md"
+
+# ── Rust formatting ──────────────────────────────────────────────────────────
+# `fmt-check` skips dotted directories, since `.worktrees/` holds whole
+# checkouts. Name the dotted directories that hold crates of their own: a file
+# whose crate is never discovered fails as belonging to no package.
+[fmt]
+dotted_dirs = [".claude"]
+
 # ── Tracker ids in source ────────────────────────────────────────────────────
 # `check-no-id-refs` reads every tracked source file by default. Narrow it with
 # `roots`, widen the shapes for your tracker. Markdown is never read: decision
@@ -115,9 +128,10 @@ application    = "apps/api/src/application/"
 infrastructure = "apps/api/src/infrastructure/"
 domain         = "apps/api/src/domain/"
 
-# What you cannot fix today. Absent means 0. Beating a ceiling FAILS too — a
-# ceiling nobody tightens stops being a ratchet and becomes an exemption, and
-# the next violation slips in under it without failing anything.
+# Optional. What you cannot fix today; with no table every edge must be at 0.
+# Beating a ceiling FAILS too — a ceiling nobody tightens stops being a ratchet
+# and becomes an exemption, and the next violation slips in under it without
+# failing anything.
 [layers.ceiling]
 presentation_to_infrastructure = "12"
 
@@ -135,7 +149,9 @@ presentation_to_infrastructure = "apps/api/src/presentation/infra.rs"
 roots      = ["apps/desktop/src/"]
 extensions = ["rs"]
 patterns   = ["use\s+keyring", "keyring::Entry::new"]
-allow      = ["apps/desktop/src/infrastructure/external/secrets.rs"]
+# The file the construct lives in. `allow` is a deprecated alias: read with a
+# warning, and a rule declaring both exits 2.
+home       = ["apps/desktop/src/infrastructure/external/secrets.rs"]
 why        = "Secret storage goes to the disk vault, not the OS keychain."
 
 [forbidden.opaque-blob-routes]

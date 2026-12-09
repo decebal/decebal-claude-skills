@@ -200,9 +200,36 @@ fn a_reference_is_found_whatever_punctuation_follows_it() {
 }
 
 #[test]
-fn everything_from_the_first_cfg_test_down_is_test_code() {
+fn an_import_inside_a_cfg_test_module_is_not_a_violation() {
     let text = "use crate::x;\n#[cfg(test)]\nmod t {\n use crate::presentation::Foo;\n}\n";
     assert!(refs(text).is_empty());
+}
+
+#[test]
+fn code_below_a_cfg_test_module_is_still_read() {
+    let text = "#[cfg(test)]\nmod t {\n fn f() {}\n}\nuse crate::presentation::Foo;\n";
+    let hits = refs(text);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].line, 5);
+}
+
+#[test]
+fn code_below_a_sibling_test_module_declaration_is_still_read() {
+    let text =
+        "#[cfg(test)]\n#[path = \"a_tests.rs\"]\nmod a_tests;\nuse crate::presentation::Foo;\n";
+    assert_eq!(refs(text).len(), 1);
+}
+
+#[test]
+fn a_cfg_test_item_that_is_not_a_module_is_still_read() {
+    let text = "#[cfg(test)]\nuse crate::presentation::Foo;\n";
+    assert_eq!(refs(text).len(), 1);
+}
+
+#[test]
+fn a_brace_in_a_comment_does_not_extend_a_test_module() {
+    let text = "#[cfg(test)]\nmod t {\n // {\n}\nuse crate::presentation::Foo;\n";
+    assert_eq!(refs(text).len(), 1);
 }
 
 #[test]
