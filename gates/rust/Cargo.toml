@@ -8,9 +8,11 @@
 #
 # Kept deliberately small (rules/dependency-hygiene.md): `regex`, `serde_json`,
 # `proc-macro2`, `sha2` for the guard's content-trust hash, `aho-corasick`
-# (already under `regex`), and `serde` + `toml` only where a crate reads `gh`
-# JSON or a manifest richer than the gates.toml subset. Several members declare
-# no dependency at all, and most of the rest depend only on the config reader.
+# (already under `regex`), `serde` + `toml` only where a crate reads `gh`
+# JSON or a manifest richer than the gates.toml subset, and `process-wrap` +
+# `nix` for `owned-process`, which kills a check's whole process tree. Several
+# members declare no dependency at all, and most of the rest depend only on the
+# config reader.
 #
 # Config is read by `gates-config`, a dependency-free reader for the TOML subset
 # these gates use, rather than by pulling `toml` + `serde` into every gate that
@@ -38,6 +40,7 @@ members = [
   "graph-audit",
   "layer-boundary-check",
   "orphan-sweep",
+  "owned-process",
   "pending-button-check",
   "pr-pipeline",
   "price-table-check",
@@ -65,6 +68,7 @@ license = "MIT"
 
 [workspace.dependencies]
 gates-config = { path = "gates-config" }
+owned-process = { path = "owned-process" }
 regex = "1"
 serde_json = "1"
 proc-macro2 = { version = "1", default-features = false }

@@ -1,4 +1,8 @@
+#[cfg(not(unix))]
+compile_error!("task-gates runs each check in its own POSIX session; it builds on unix only");
+
 mod capture;
+mod interrupt;
 
 use gates_config::Config;
 use std::collections::HashMap;
@@ -406,7 +410,7 @@ fn run_check(
     }
 
     let start = Instant::now();
-    let outcome = capture::run(&mut cmd, Duration::from_secs(CHECK_TIMEOUT))?;
+    let outcome = capture::run(cmd, Duration::from_secs(CHECK_TIMEOUT))?;
 
     let verdict = match outcome.status {
         Some(status) if status.success() => return Ok(start.elapsed()),

@@ -1,12 +1,24 @@
 use std::io::Read;
-use std::process::{Child, Command, ExitStatus, Stdio};
+use std::process::{Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, RecvTimeoutError, Sender};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use owned_process::process_wrap::std::CommandWrap;
+use owned_process::{
+    group_alive, start_deadline_owned_wrapped, DeadlineOwnedProcessTree, DeadlinePoll,
+};
+use process_wrap::std::ProcessSession;
+
+use crate::interrupt::{self, Forwarding};
+
 /// A grandchild that inherited the pipes (rustc under cargo, a backgrounded
 /// server) can hold them open after the check exits; reading stops here.
 const DRAIN_GRACE: Duration = Duration::from_secs(2);
+
+/// How long a check gets to clean up after the signal that interrupted
+/// task-gates before its group is killed.
+const INTERRUPT_GRACE: Duration = Duration::from_secs(3);
 
 /// Only the tail is ever printed, so a check that writes megabytes costs this much.
 pub const MAX_KEPT: usize = 64 * 1024;
@@ -19,36 +31,41 @@ pub struct Outcome {
 
 /// Runs `cmd` with stdout and stderr read into one buffer while it runs. A
 /// check whose output outgrows the pipe buffer would otherwise block on write
-/// and sit there until the timeout killed it.
-pub fn run(cmd: &mut Command, timeout: Duration) -> Result<Outcome, String> {
-    cmd.stdout(Stdio::piped()).stderr(Stdio::piped());
-    let mut child = cmd
-        .spawn()
+/// and sit there until the timeout killed it. At the timeout the check and
+/// everything it spawned are killed as one process group.
+///
+/// The check leads its own session with stdin from /dev/null: it has no
+/// controlling terminal, so it cannot be stopped for touching one, and a
+/// prompt fails at once instead of waiting out the timeout. If task-gates is
+/// interrupted, the check gets the same signal, then its group is killed and
+/// reaped, then task-gates ends with that signal; this function never returns.
+pub fn run(mut cmd: Command, timeout: Duration) -> Result<Outcome, String> {
+    cmd.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    let mut wrapped = CommandWrap::from(cmd);
+    wrapped.wrap(ProcessSession);
+    let mut tree = start_deadline_owned_wrapped(wrapped, Instant::now() + timeout)
         .map_err(|e| format!("failed to spawn check: {e}"))?;
+    let forwarding = interrupt::forward_to(tree.group_id());
 
     let (tx, rx) = mpsc::channel();
-    if let Some(stdout) = child.stdout.take() {
+    if let Some(stdout) = tree.take_stdout() {
         drain(stdout, tx.clone());
     }
-    if let Some(stderr) = child.stderr.take() {
+    if let Some(stderr) = tree.take_stderr() {
         drain(stderr, tx.clone());
     }
     drop(tx);
 
-    let start = Instant::now();
     let mut output = Vec::new();
     let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if start.elapsed() > timeout => {
-                kill_tree(&mut child);
-                break None;
-            }
-            Ok(None) => {}
-            Err(e) => {
-                kill_tree(&mut child);
-                return Err(format!("wait failed: {e}"));
-            }
+        end_if_interrupted(&mut tree, &forwarding);
+        match tree.poll() {
+            Ok(DeadlinePoll::Exited(status)) => break Some(status),
+            Ok(DeadlinePoll::DeadlinePassed) => break None,
+            Ok(DeadlinePoll::Running) => {}
+            Err(e) => return Err(format!("wait failed: {e}")),
         }
         match rx.recv_timeout(Duration::from_millis(100)) {
             Ok(chunk) => keep(&mut output, &chunk),
@@ -59,13 +76,34 @@ pub fn run(cmd: &mut Command, timeout: Duration) -> Result<Outcome, String> {
 
     let deadline = Instant::now() + DRAIN_GRACE;
     while let Some(left) = deadline.checked_duration_since(Instant::now()) {
-        match rx.recv_timeout(left) {
+        end_if_interrupted(&mut tree, &forwarding);
+        match rx.recv_timeout(left.min(Duration::from_millis(100))) {
             Ok(chunk) => keep(&mut output, &chunk),
-            Err(_) => break,
+            Err(RecvTimeoutError::Timeout) => {}
+            Err(RecvTimeoutError::Disconnected) => break,
         }
     }
+    end_if_interrupted(&mut tree, &forwarding);
 
     Ok(Outcome { status, output })
+}
+
+fn end_if_interrupted(tree: &mut DeadlineOwnedProcessTree, forwarding: &Forwarding) {
+    let Some(signal) = forwarding.pending() else {
+        return;
+    };
+    let group = tree.group_id();
+    interrupt::signal_group(group, signal);
+    let until = Instant::now() + INTERRUPT_GRACE;
+    while Instant::now() < until {
+        let _ = tree.poll();
+        if !group_alive(group) {
+            break;
+        }
+        thread::sleep(Duration::from_millis(20));
+    }
+    tree.kill_group();
+    interrupt::end_with(signal);
 }
 
 /// The last `lines` lines of `output`, each indented under the check's verdict.
@@ -94,42 +132,6 @@ fn drain(mut pipe: impl Read + Send + 'static, tx: Sender<Vec<u8>>) {
             }
         }
     });
-}
-
-/// Kills the check and everything it spawned, then reaps the check. Killing
-/// only the direct child leaves cargo's rustc processes running unowned. The
-/// check stays in the terminal's process group so Ctrl-C still reaches it.
-fn kill_tree(child: &mut Child) {
-    let mut pids = vec![child.id()];
-    let mut i = 0;
-    while i < pids.len() {
-        pids.extend(children_of(pids[i]));
-        i += 1;
-    }
-    for pid in pids.iter().skip(1) {
-        let _ = Command::new("kill")
-            .arg("-KILL")
-            .arg(pid.to_string())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .status();
-    }
-    let _ = child.kill();
-    let _ = child.wait();
-}
-
-fn children_of(pid: u32) -> Vec<u32> {
-    Command::new("pgrep")
-        .arg("-P")
-        .arg(pid.to_string())
-        .output()
-        .map(|out| {
-            String::from_utf8_lossy(&out.stdout)
-                .lines()
-                .filter_map(|line| line.trim().parse().ok())
-                .collect()
-        })
-        .unwrap_or_default()
 }
 
 fn keep(output: &mut Vec<u8>, chunk: &[u8]) {
