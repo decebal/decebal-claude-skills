@@ -45,14 +45,20 @@ pub struct Manifest {
 
 /// Walks `root` and returns every manifest outside [`SKIP_DIRS`], sorted by
 /// directory so the caller's output is stable.
-pub fn discover(root: &Path) -> io::Result<Vec<Manifest>> {
+///
+/// Dotted directories are skipped, because `.worktrees/` holds whole checkouts
+/// and walking them would find every manifest a second time. `dotted` names the
+/// exceptions: dotted directories that hold tracked Rust of their own. A file
+/// whose package is never discovered fails the gate as belonging to no package,
+/// so `dotted` has to cover every dotted directory the repo tracks Rust under.
+pub fn discover(root: &Path, dotted: &[String]) -> io::Result<Vec<Manifest>> {
     let mut found = Vec::new();
-    walk(root, root, &mut found)?;
+    walk(root, root, dotted, &mut found)?;
     found.sort_by(|a, b| a.dir.cmp(&b.dir));
     Ok(found)
 }
 
-fn walk(root: &Path, dir: &Path, out: &mut Vec<Manifest>) -> io::Result<()> {
+fn walk(root: &Path, dir: &Path, dotted: &[String], out: &mut Vec<Manifest>) -> io::Result<()> {
     let manifest = dir.join("Cargo.toml");
     if manifest.is_file() {
         let text = fs::read_to_string(&manifest)?;
@@ -69,10 +75,11 @@ fn walk(root: &Path, dir: &Path, out: &mut Vec<Manifest>) -> io::Result<()> {
         }
         let name = entry.file_name();
         let name = name.to_string_lossy();
-        if SKIP_DIRS.contains(&name.as_ref()) || name.starts_with('.') {
+        let dotted_with_crates = dotted.iter().any(|d| d == name.as_ref());
+        if SKIP_DIRS.contains(&name.as_ref()) || (name.starts_with('.') && !dotted_with_crates) {
             continue;
         }
-        walk(root, &entry.path(), out)?;
+        walk(root, &entry.path(), dotted, out)?;
     }
     Ok(())
 }

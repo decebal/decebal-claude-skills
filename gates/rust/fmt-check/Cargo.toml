@@ -6,8 +6,8 @@
 # binary reads the manifests itself and drives `rustfmt` directly — measured at
 # 1.2s for two workspaces, against 11s for the two `cargo fmt` gates it replaced.
 #
-# ZERO dependencies: it walks manifests and shells out, so it adds no crates and
-# no duplicate versions to the graph (rules/dependency-hygiene.md).
+# No external dependencies: it walks manifests and shells out, and reads its one
+# config key through the in-workspace `gates-config` (rules/dependency-hygiene.md).
 [package]
 name = "fmt-check"
 version.workspace = true
@@ -20,6 +20,7 @@ name = "fmt-check"
 path = "src/main.rs"
 
 [dependencies]
+gates-config = { workspace = true }
 
 [lints]
 workspace = true

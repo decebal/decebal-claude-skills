@@ -20,7 +20,8 @@
 //! infrastructure = "apps/desktop/src/infrastructure/"
 //! domain         = "apps/desktop/src/domain/"
 //!
-//! # What you cannot fix today. Absent means 0.
+//! # Optional. What you cannot fix today; an edge with no entry, or no table at all,
+//! # must be at 0.
 //! [layers.ceiling]
 //! presentation_to_infrastructure = "12"
 //!

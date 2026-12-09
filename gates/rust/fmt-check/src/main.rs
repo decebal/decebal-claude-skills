@@ -28,13 +28,16 @@ mod manifest_tests;
 #[cfg(test)]
 mod plan_tests;
 
+use gates_config::Config;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 const USAGE: &str = "\
-usage: fmt-check [--print-plan] [--jobs N] [--rustfmt PATH]
+usage: fmt-check [--config PATH] [--print-plan] [--jobs N] [--rustfmt PATH]
 
+  --config PATH  gates config (default: gates.toml); `[fmt] dotted_dirs` names
+                 dotted directories that hold crates, e.g. [\".claude\"]
   --print-plan   print `<edition>\\t<path>` for every file that would be
                  checked, and exit without running rustfmt
   --jobs N       size of the rustfmt worker pool (default: CPU count, max 8)
@@ -42,6 +45,7 @@ usage: fmt-check [--print-plan] [--jobs N] [--rustfmt PATH]
 ";
 
 struct Options {
+    config: String,
     print_plan: bool,
     jobs: usize,
     rustfmt: String,
@@ -68,7 +72,17 @@ fn main() -> ExitCode {
         }
     };
 
-    let manifests = match manifest::discover(&root) {
+    let dotted = match Config::read(&options.config) {
+        Ok(cfg) => cfg
+            .and_then(|c| c.list("fmt.dotted_dirs"))
+            .unwrap_or_default(),
+        Err(e) => {
+            eprintln!("fmt-check: {}: {e}", options.config);
+            return ExitCode::FAILURE;
+        }
+    };
+
+    let manifests = match manifest::discover(&root, &dotted) {
         Ok(manifests) => manifests,
         Err(e) => {
             eprintln!(
@@ -160,8 +174,7 @@ fn report(plan: &plan::Plan, outcome: &runner::Outcome, editions: &manifest::Cra
             .groups
             .iter()
             .find(|(_, files)| files.contains(file))
-            .map(|(edition, _)| edition.as_str())
-            .unwrap_or("2021");
+            .map_or("2021", |(edition, _)| edition.as_str());
         by_edition.entry(edition).or_default().push(file);
     }
     for (edition, files) in &by_edition {
@@ -178,10 +191,9 @@ fn report(plan: &plan::Plan, outcome: &runner::Outcome, editions: &manifest::Cra
 }
 
 fn parse_args<I: Iterator<Item = String>>(args: I) -> Result<Option<Options>, String> {
-    let default_jobs = std::thread::available_parallelism()
-        .map(|n| n.get().min(8))
-        .unwrap_or(4);
+    let default_jobs = std::thread::available_parallelism().map_or(4, |n| n.get().min(8));
     let mut options = Options {
+        config: "gates.toml".to_string(),
         print_plan: false,
         jobs: default_jobs,
         rustfmt: std::env::var("RUSTFMT").unwrap_or_else(|_| "rustfmt".to_string()),
@@ -190,6 +202,9 @@ fn parse_args<I: Iterator<Item = String>>(args: I) -> Result<Option<Options>, St
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--help" | "-h" => return Ok(None),
+            "--config" => {
+                options.config = args.next().ok_or("--config needs a path")?;
+            }
             "--print-plan" => options.print_plan = true,
             "--jobs" => {
                 let value = args.next().ok_or("--jobs needs a number")?;

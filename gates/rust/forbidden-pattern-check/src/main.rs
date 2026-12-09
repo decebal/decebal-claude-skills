@@ -1,8 +1,11 @@
 //! forbidden-pattern-check — named patterns must not appear under named paths.
 //!
 //! ```text
-//! forbidden-pattern-check [--config gates.toml] [--rule <name>]
+//! forbidden-pattern-check [--config gates.toml] [--rule <name>]... [--files <path>...]
 //! ```
+//!
+//! `--files` narrows every rule to the named tracked files; a rule that then
+//! selects none is clean, since the caller picked the files.
 //!
 //! Config — one table per rule, every key optional except `patterns`:
 //!
@@ -11,7 +14,6 @@
 //! roots      = ["apps/desktop/src/"]
 //! extensions = ["rs"]
 //! patterns   = ["use\s+keyring", "keyring::Entry::new"]
-//! allow      = ["apps/desktop/src/infrastructure/external/secrets.rs"]
 //! why        = "Secret storage goes to the disk vault, not the OS keychain."
 //!
 //! [forbidden.opaque-blob-routes]
@@ -30,12 +32,16 @@
 //! the breach the rule is looking for.
 //!
 //! `roots` selects by directory prefix, `files` by exact path; a rule may use
-//! either or both. `allow` exempts a path — migration code, or the one file that
-//! IS the authority. Comment lines are skipped unless `include_comments = "true"`,
-//! because a doc comment naming the banned symbol is usually explaining the ban.
+//! either or both. `home` names the files a construct is defined in, and
+//! `except` holds line patterns for the sanctioned form of a match. `allow` is
+//! a deprecated alias for `home`: it is read with a warning, and a rule that
+//! declares both exits 2. Comment lines are skipped unless
+//! `include_comments = "true"`, because a doc comment naming the banned symbol
+//! is usually explaining the ban. `join_use_statements = "true"` reads a
+//! Rust `use` spread over several lines as one line, reported at its first.
 //!
 //! Exit 0 = clean. Exit 1 = a violation. Exit 2 = the gate could not run —
-//! which INCLUDES a rule that selected no files.
+//! which INCLUDES a rule that selected no files without `--files`.
 //!
 //! That last case is the whole reason this is one gate rather than the two shell
 //! scripts it replaces. Both of those printed `… not found — skipping` and
@@ -43,18 +49,17 @@
 //! rule and nothing said so (rules/testing-gates.md).
 
 use gates_config::Config;
-use regex::Regex;
 use std::process::{Command, ExitCode};
 
+mod cli;
 mod scan;
-use scan::{scan, Hit, Rule};
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let config_path = flag(&args, "--config").unwrap_or_else(|| "gates.toml".to_string());
-    let only = flag(&args, "--rule");
+    let args = cli::parse_args(&args);
+    let config_path = &args.config;
 
-    let cfg = match Config::read(&config_path) {
+    let cfg = match Config::read(config_path) {
         Ok(Some(c)) => c,
         Ok(None) => {
             eprintln!("forbidden-pattern-check: {config_path} not found.");
@@ -72,22 +77,23 @@ fn main() -> ExitCode {
         return ExitCode::from(2);
     }
 
+    let names = match cli::wanted(names, &args.rules) {
+        Ok(names) => names,
+        Err(e) => {
+            eprintln!("forbidden-pattern-check: {e}");
+            return ExitCode::from(2);
+        }
+    };
+
     let mut rules = Vec::new();
     for name in names {
-        if only.as_deref().is_some_and(|want| want != name) {
-            continue;
-        }
-        match build_rule(&cfg, &name) {
+        match cli::build_rule(&cfg, &name) {
             Ok(rule) => rules.push(rule),
             Err(e) => {
                 eprintln!("forbidden-pattern-check: [forbidden.{name}]: {e}");
                 return ExitCode::from(2);
             }
         }
-    }
-    if rules.is_empty() {
-        eprintln!("forbidden-pattern-check: --rule matched no declared rule.");
-        return ExitCode::from(2);
     }
 
     let tracked = match tracked_files() {
@@ -98,104 +104,12 @@ fn main() -> ExitCode {
         }
     };
 
-    let mut failed = false;
-    let mut starved = Vec::new();
-    for rule in &rules {
-        let selected: Vec<&String> = tracked.iter().filter(|p| rule.selects(p)).collect();
-        if selected.is_empty() {
-            starved.push(rule.name.clone());
-            continue;
-        }
-
-        let mut hits: Vec<Hit> = Vec::new();
-        for path in &selected {
-            let Ok(content) = std::fs::read_to_string(path) else {
-                continue;
-            };
-            hits.extend(scan(path, &content, rule));
-        }
-
-        if hits.is_empty() {
-            println!(
-                "forbidden-pattern-check: ✓ {} ({} file(s) clean)",
-                rule.name,
-                selected.len()
-            );
-            continue;
-        }
-
-        failed = true;
-        eprintln!(
-            "\nERROR [{}]: {} forbidden occurrence(s) in {} scanned file(s).\n",
-            rule.name,
-            hits.len(),
-            selected.len()
-        );
-        for h in &hits {
-            eprintln!("  {}:{}  {}", h.path, h.line, h.text);
-        }
-        if !rule.why.is_empty() {
-            eprintln!("\n  {}", rule.why);
-        }
-        if !rule.allow.is_empty() {
-            eprintln!(
-                "  Exempt today: {}. Add to `allow` only for code with an end date.",
-                rule.allow.join(", ")
-            );
-        }
-    }
-
-    if !starved.is_empty() {
-        eprintln!(
-            "\nforbidden-pattern-check: rule(s) selected NO files: {}",
-            starved.join(", ")
-        );
-        eprintln!(
-            "  A rule that reads nothing is indistinguishable from one that passes, so this\n\
-             \x20 is a failure rather than a skip. Either the guarded paths moved — repoint\n\
-             \x20 `roots`/`files` — or the rule is obsolete and belongs deleted, not stranded."
-        );
-        return ExitCode::from(2);
-    }
-
-    if failed {
-        ExitCode::from(1)
-    } else {
-        ExitCode::SUCCESS
-    }
-}
-
-fn build_rule(cfg: &Config, name: &str) -> Result<Rule, String> {
-    let key = |k: &str| format!("forbidden.{name}.{k}");
-
-    let raw = cfg
-        .list(&key("patterns"))
-        .ok_or_else(|| "no `patterns` declared".to_string())?;
-    if raw.is_empty() {
-        return Err("`patterns` is empty".to_string());
-    }
-    let mut patterns = Vec::new();
-    for p in &raw {
-        patterns.push(Regex::new(p).map_err(|e| format!("bad pattern `{p}`: {e}"))?);
-    }
-
-    let roots = cfg.list(&key("roots")).unwrap_or_default();
-    let files = cfg.list(&key("files")).unwrap_or_default();
-    if roots.is_empty() && files.is_empty() {
-        return Err("declare at least one of `roots` or `files`".to_string());
-    }
-
-    Ok(Rule {
-        name: name.to_string(),
-        roots,
-        files,
-        extensions: cfg.list(&key("extensions")).unwrap_or_default(),
-        patterns,
-        allow: cfg.list(&key("allow")).unwrap_or_default(),
-        include_comments: cfg.string(&key("include_comments")) == Some("true"),
-        skip_tests: cfg.string(&key("skip_tests")) == Some("true"),
-        why: cfg.string(&key("why")).unwrap_or_default().to_string(),
-    })
+    ExitCode::from(cli::check(
+        &rules,
+        &tracked,
+        args.files.as_deref(),
+        |path| std::fs::read_to_string(path).ok(),
+    ))
 }
 
 /// Tracked files only: another session's untracked work-in-progress is not this
@@ -212,11 +126,4 @@ fn tracked_files() -> Result<Vec<String>, String> {
         .lines()
         .map(str::to_string)
         .collect())
-}
-
-fn flag(args: &[String], name: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == name)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
 }

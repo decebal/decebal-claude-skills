@@ -139,3 +139,51 @@ fn a_crate_that_is_its_own_workspace_root_inherits_from_itself() {
 fn an_empty_manifest_parses_to_nothing() {
     assert_eq!(parse(""), Parsed::default());
 }
+
+/// `.worktrees/` holds whole checkouts, so walking every dotted directory would
+/// find each manifest twice; a dotted directory the config names is walked.
+#[test]
+fn discovery_enters_named_dotted_dirs_and_skips_the_rest() {
+    let root = std::env::temp_dir().join(format!(
+        "fmt-check-discover-{}-{}",
+        std::process::id(),
+        line!()
+    ));
+    let _ = std::fs::remove_dir_all(&root);
+    for dir in [
+        ".claude/skills/x/scripts",
+        ".worktrees/other/crates/y",
+        "crates/z",
+    ] {
+        std::fs::create_dir_all(root.join(dir)).unwrap();
+        std::fs::write(
+            root.join(dir).join("Cargo.toml"),
+            "[package]\nedition = \"2021\"\n",
+        )
+        .unwrap();
+    }
+
+    let dirs = |dotted: &[String]| -> Vec<String> {
+        crate::manifest::discover(&root, dotted)
+            .unwrap()
+            .iter()
+            .map(|m| m.dir.to_string_lossy().replace('\\', "/"))
+            .collect()
+    };
+
+    let named = dirs(&[".claude".to_string()]);
+    assert!(
+        named.iter().any(|d| d == ".claude/skills/x/scripts"),
+        "{named:?}"
+    );
+    assert!(named.iter().any(|d| d == "crates/z"), "{named:?}");
+    assert!(
+        !named.iter().any(|d| d.starts_with(".worktrees")),
+        "{named:?}"
+    );
+
+    let unnamed = dirs(&[]);
+    assert_eq!(unnamed, vec!["crates/z".to_string()]);
+
+    std::fs::remove_dir_all(&root).unwrap();
+}

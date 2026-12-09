@@ -29,7 +29,7 @@ braces**. See [rules/testing-gates.md](../rules/testing-gates.md).
 | [`rust/render-agent-docs`](rust/render-agent-docs) | Rust | One manifest → `CLAUDE.md` + `AGENTS.md`, with a `--check` drift gate |
 | [`rust/docs-curation-check`](rust/docs-curation-check) | Rust | `docs/` holds current truth: only declared living folders, no dated names, a file ceiling, an index line cap, every relative link resolving; `Owns:` drift warned |
 | [`rust/layer-boundary-check`](rust/layer-boundary-check) | Rust | The dependency direction, derived from a declared order. Ceilings that ratchet |
-| [`rust/forbidden-pattern-check`](rust/forbidden-pattern-check) | Rust | Named patterns must not appear under named paths, with an allowlist |
+| [`rust/forbidden-pattern-check`](rust/forbidden-pattern-check) | Rust | Named patterns must not appear under named paths. `home` names the file a construct lives in, `except` its sanctioned line shape (`allow` is a deprecated alias for `home`); `--files` narrows a run to the changed files |
 | [`rust/authority-check`](rust/authority-check) | Rust | One file owns a derived verdict; every other layer renders it |
 | [`rust/test-script-check`](rust/test-script-check) | Rust | A package owning suites but declaring no runner runs in no gate anywhere |
 | [`rust/vendor-attribution-check`](rust/vendor-attribution-check) | Rust | A vendored dependency ships its LICENSE, its `license` field and a NOTICE entry |

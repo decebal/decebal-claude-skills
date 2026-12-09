@@ -185,7 +185,7 @@ impl Oracle {
             // basename-collision noise mode (`mod.rs` matching every mod.rs in the repo).
             let needle = format!("/{p}");
             if let Some(hit) = self.src_files.iter().find(|s| s.ends_with(&needle)) {
-                return Resolution::Exists_(hit.clone());
+                return Resolution::ExistsAt(hit.clone());
             }
             // A split target may now be a directory module rather than a file.
             if let Some(stem) = p.strip_suffix(".rs") {
@@ -201,7 +201,7 @@ impl Oracle {
             // Only an ambiguous bare name is uncertain (treat as placeholder-ish).
             if let Some(paths) = self.by_basename.get(&p) {
                 return if paths.len() == 1 {
-                    Resolution::Exists_(paths[0].clone())
+                    Resolution::ExistsAt(paths[0].clone())
                 } else {
                     Resolution::Ambiguous
                 };
@@ -221,10 +221,9 @@ impl Oracle {
     }
 }
 
-#[allow(non_camel_case_types)]
 enum Resolution {
     Exists,
-    Exists_(String),  // exists, matched via suffix to this full path
+    ExistsAt(String), // exists, matched via suffix to this full path
     SplitDir(String), // file became a directory module
     Rename(String),   // not at cited path; unique basename match elsewhere
     Ambiguous,        // bare filename, many matches — ignore as placeholder
@@ -421,7 +420,7 @@ fn audit_tasks(oracle: &Oracle) -> String {
         let res = oracle.resolve(&primary);
         let resolved_path = match &res {
             Resolution::Exists => Some(primary.clone()),
-            Resolution::Exists_(h) => Some(h.clone()),
+            Resolution::ExistsAt(h) => Some(h.clone()),
             _ => None,
         };
 
@@ -449,7 +448,7 @@ fn audit_tasks(oracle: &Oracle) -> String {
         // Extract/create child: the named file IS the new artifact.
         if is_create {
             match &res {
-                Resolution::Exists | Resolution::Exists_(_) => {
+                Resolution::Exists | Resolution::ExistsAt(_) => {
                     let hit = resolved_path.unwrap_or(primary.clone());
                     done.push(format!(
                         "- {head}\n  - ✅ target `{hit}` already exists.\n"

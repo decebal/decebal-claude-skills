@@ -53,7 +53,7 @@ run_gate "[hygiene] no tracker ids in source" \
 run_gate "[hygiene] no unbounded blocking I/O in tests" \
   "check-test-hangs --config '$REPO_ROOT/gates.toml'"
 run_gate "[hygiene] Rust format (no cargo, no locks)" \
-  "fmt-check"
+  "fmt-check --config '$REPO_ROOT/gates.toml'"
 run_gate "[hygiene] vendored deps carry their attribution" \
   "vendor-attribution-check --config '$REPO_ROOT/gates.toml'"
 # A text scan of the tracked tree, no build. `--changed` feeds the drift

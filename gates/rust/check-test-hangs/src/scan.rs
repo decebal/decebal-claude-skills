@@ -21,8 +21,10 @@ pub struct Violation {
     pub text: String,
 }
 
-/// Scan one file's content for `pattern`, honouring comments and the marker.
-pub fn scan(path: &str, content: &str, pattern: &Regex) -> Vec<Violation> {
+/// Scan one file's content for `pattern`, skipping comments, and marked lines
+/// when `honour_marker` is set. A repo that turns it off has no line in a
+/// scanned file that can opt out.
+pub fn scan(path: &str, content: &str, pattern: &Regex, honour_marker: bool) -> Vec<Violation> {
     let lines: Vec<&str> = content.lines().collect();
     let mut out = Vec::new();
     for (idx, line) in lines.iter().enumerate() {
@@ -33,10 +35,10 @@ pub fn scan(path: &str, content: &str, pattern: &Regex) -> Vec<Violation> {
         if is_comment(line) {
             continue;
         }
-        if line.contains(ALLOW_MARKER) {
+        if honour_marker && line.contains(ALLOW_MARKER) {
             continue;
         }
-        if idx > 0 && lines[idx - 1].contains(ALLOW_MARKER) {
+        if honour_marker && idx > 0 && lines[idx - 1].contains(ALLOW_MARKER) {
             continue;
         }
         out.push(Violation {

@@ -3,7 +3,7 @@
 //! Everything here takes strings, so the whole gate is testable without a
 //! filesystem or a repo.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 /// One declared layer: its name, and the path prefix its files live under.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -262,22 +262,18 @@ fn char_literal_len(b: &[char], i: usize) -> Option<usize> {
 /// A brace group is expanded, and the first segment of each element is what counts:
 /// `use crate::{ui::a, call::b}` names both `ui` and `call`, not `ui::a` and `call::b`.
 ///
-/// Test code is cut at the first `#[cfg(test)]`: by this repo's own convention
-/// a test module sits at the bottom of the file, so everything from that
-/// attribute on is test code. A test that names a forbidden import while
-/// asserting it is absent must not fail the gate that asserts the same thing.
+/// Lines inside a `#[cfg(test)] mod` are skipped: a test that names a forbidden import
+/// while asserting it is absent must not fail the gate that asserts the same thing. Code
+/// after the module, and any other `#[cfg(test)]` item, is still read.
 pub fn references_in(path: &str, content: &str, prefix: &str, layer: &str) -> Vec<Hit> {
-    let cut = content
-        .lines()
-        .position(|l| l.trim_start().starts_with("#[cfg(test)]"))
-        .unwrap_or(usize::MAX);
     let masked = strip_comments(content);
+    let test_lines = test_module_lines(&masked);
     let originals: Vec<&str> = content.lines().collect();
 
     masked
         .lines()
         .enumerate()
-        .take_while(|(idx, _)| *idx < cut)
+        .filter(|(idx, _)| !test_lines.contains(idx))
         .filter(|(_, line)| line_reaches(line, prefix, layer))
         .map(|(idx, _)| Hit {
             path: path.to_string(),
@@ -285,6 +281,58 @@ pub fn references_in(path: &str, content: &str, prefix: &str, layer: &str) -> Ve
             text: originals.get(idx).unwrap_or(&"").trim().to_string(),
         })
         .collect()
+}
+
+/// Indices of the lines that make up `#[cfg(test)] mod` items in comment-stripped
+/// `content`. Braces are counted per line, so one inside a string in a test module
+/// shifts where the module is taken to end.
+fn test_module_lines(content: &str) -> HashSet<usize> {
+    let mut lines = HashSet::new();
+    let mut after_cfg_test = false;
+    let mut open_braces = 0;
+
+    for (idx, line) in content.lines().enumerate() {
+        if open_braces > 0 {
+            open_braces += brace_balance(line);
+            lines.insert(idx);
+            continue;
+        }
+
+        let trimmed = line.trim();
+        let item = match trimmed.strip_prefix("#[cfg(test)]") {
+            Some(rest) => {
+                after_cfg_test = true;
+                rest.trim_start()
+            }
+            None => trimmed,
+        };
+        if !after_cfg_test || item.is_empty() || item.starts_with("#[") {
+            continue;
+        }
+
+        after_cfg_test = false;
+        if declares_module(item) {
+            open_braces = brace_balance(item);
+            lines.insert(idx);
+        }
+    }
+    lines
+}
+
+fn declares_module(item: &str) -> bool {
+    let item = item
+        .strip_prefix("pub(crate) ")
+        .or_else(|| item.strip_prefix("pub "))
+        .unwrap_or(item);
+    item.starts_with("mod ")
+}
+
+fn brace_balance(line: &str) -> i32 {
+    line.chars().fold(0, |balance, c| match c {
+        '{' => balance + 1,
+        '}' => balance - 1,
+        _ => balance,
+    })
 }
 
 fn line_reaches(line: &str, prefix: &str, layer: &str) -> bool {

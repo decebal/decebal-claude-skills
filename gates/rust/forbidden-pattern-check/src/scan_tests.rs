@@ -8,11 +8,44 @@ fn rule(patterns: &[&str]) -> Rule {
         files: Vec::new(),
         extensions: vec!["rs".into()],
         patterns: patterns.iter().map(|p| Regex::new(p).unwrap()).collect(),
-        allow: Vec::new(),
+        home: Vec::new(),
+        except: Vec::new(),
         include_comments: false,
         skip_tests: false,
+        join_use_statements: false,
         why: "because".into(),
     }
+}
+
+#[test]
+fn a_multiline_use_is_read_as_one_statement_when_the_rule_asks() {
+    let mut r = rule(&[r"\buse std::fs::\{[^}]*\bwrite\b"]);
+    r.join_use_statements = true;
+    let text = "use std::fs::{\n    self,\n    write,\n};\nfn main() {}\n";
+
+    let hits = scan("src/a.rs", text, &r);
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].line, 1);
+}
+
+#[test]
+fn a_multiline_use_is_not_joined_by_default() {
+    let text = "use std::fs::{\n    write,\n};\n";
+
+    assert!(scan("src/a.rs", text, &rule(&[r"use std::fs::\{[^}]*write"])).is_empty());
+}
+
+#[test]
+fn a_joined_rule_still_reads_single_line_statements_and_following_lines() {
+    let mut r = rule(&[r"\bsymlink\("]);
+    r.join_use_statements = true;
+    let text = "use a::b;\nsymlink(a, b);\n";
+
+    let hits = scan("src/a.rs", text, &r);
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].line, 2);
 }
 
 #[test]
@@ -54,11 +87,20 @@ fn roots_select_by_prefix() {
 }
 
 #[test]
-fn an_allowlisted_path_is_never_selected() {
+fn a_home_file_is_not_scanned_and_every_other_file_is() {
     let mut r = rule(&[""]);
-    r.allow = vec!["src/migration.rs".into()];
-    assert!(!r.selects("src/migration.rs"));
+    r.home = vec!["src/tokens.rs".into()];
+    assert!(!r.selects("src/tokens.rs"));
     assert!(r.selects("src/other.rs"));
+}
+
+#[test]
+fn an_except_line_is_not_a_hit_and_a_neighbouring_line_is() {
+    let mut r = rule(&[r"[0-9]+ms"]);
+    r.except = vec![Regex::new(r"^\s*--motion-[a-z]+\s*:").unwrap()];
+    let hits = scan("src/a.rs", "  --motion-exit: 160ms;\n  --ttl: 460ms;\n", &r);
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].line, 2);
 }
 
 #[test]
