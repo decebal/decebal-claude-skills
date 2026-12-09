@@ -1,0 +1,17 @@
+[package]
+name = "owned-process"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+description = "A child process with one owner for its whole life: a deadline that kills and reaps it, a process tree killed as a unit, and pid/group liveness probes."
+
+[target.'cfg(unix)'.dependencies]
+nix = { version = "0.31", default-features = false, features = ["process", "signal"] }
+process-wrap = { version = "10", default-features = false, features = ["std", "process-group"] }
+
+[target.'cfg(windows)'.dependencies]
+process-wrap = { version = "10", default-features = false, features = ["std", "job-object"] }
+
+[lints]
+workspace = true

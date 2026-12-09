@@ -51,6 +51,7 @@ braces**. See [rules/testing-gates.md](../rules/testing-gates.md).
 | [`ts/remote-state.ts`](ts/remote-state.ts) | TypeScript | The `RemoteState<T>` type the gate above backs up — the primary mechanism |
 | [`ts/setup-git-keepalive.ts`](ts/setup-git-keepalive.ts) | TypeScript | SSH keepalive so a long hook does not lose the push transport |
 | [`rust/task-gates`](rust/task-gates) | Rust | Orchestrates and runs configured checks; manages services; posts status to GitHub. Checks run on the author's machine, never in CI |
+| [`rust/owned-process`](rust/owned-process) | Rust (library) | A child with one owner for its whole life: a deadline that kills and reaps it, a process tree killed as one group, pid and group liveness probes. `task-gates` runs every check through it |
 
 ## Why some are shell, some Rust, one TypeScript
 
