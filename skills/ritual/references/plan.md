@@ -108,8 +108,6 @@ As a <user>, I want <capability> so that <benefit>.
 - [ ] <story-level gate, if one applies>
 - [ ] All tests green: <command>
 
-Mark each item [x] as you complete it. Only close when all are checked.
-
 ### Functional requirements
 - FR-1: The system must …
 

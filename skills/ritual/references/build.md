@@ -25,11 +25,8 @@ cn done <id> --toon --reason "<what landed, the commit, the test command and its
 
 For each bead:
 
-- Work through its criteria in order, verify each (run the command, read the output), and tick it
-  in the description: read `cn show <id> --toon`, change only that checkbox, and write the full
-  text back with `cn task edit <id> --description - --toon`.
-- Close it only when every box is ticked. "Done" for a bead is committed and pushed to the
-  feature branch, not a PR of its own.
+- Close it when every criterion holds; the `--reason` on `cn done` carries the commands and their
+  results. "Done" for a bead is committed and pushed to the feature branch, not a PR of its own.
 - A finding outside the bead that the feature needs is a new bead under the same epic, wired into
   the graph. Never park it.
 - When a bead turns out to wait on a person, move the external action to docs and close the bead
