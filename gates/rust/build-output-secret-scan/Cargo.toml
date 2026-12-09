@@ -1,0 +1,21 @@
+# build-output-secret-scan — fails a release job when a signing secret was
+# written into the build output that a CI cache is about to save.
+#
+# Release jobs build it before their build step, so it compiles with no secret
+# in the environment, and run it after. aho-corasick is already in the graph
+# through regex.
+[package]
+name = "build-output-secret-scan"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+aho-corasick.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

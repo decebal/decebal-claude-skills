@@ -1,0 +1,13 @@
+[[workflow]]
+file = "deploy.yml"
+triggers = { push = "deploy", workflow_dispatch = "deploy" }
+
+[workflow.jobs.deploy-api]
+reason = "deploy"
+why = "Ships the API with a token that exists only in the repository secrets."
+steps = [
+  "actions/checkout@v4",
+  "Download the build",
+  "Restore the executable bit",
+  "Deploy",
+]

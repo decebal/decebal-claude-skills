@@ -6,10 +6,11 @@
 #     cargo build --release --manifest-path gates/rust/Cargo.toml
 #     cargo install --path gates/rust/fmt-check      # or any single gate
 #
-# Kept deliberately small (rules/dependency-hygiene.md): twenty-two members
-# resolve FOUR external crates — `regex`, `serde_json`, `proc-macro2`, and `sha2`
-# for the guard's content-trust hash. Several members declare no dependency at
-# all, and several more depend only on the in-workspace config reader.
+# Kept deliberately small (rules/dependency-hygiene.md): `regex`, `serde_json`,
+# `proc-macro2`, `sha2` for the guard's content-trust hash, `aho-corasick`
+# (already under `regex`), and `serde` + `toml` only where a crate reads `gh`
+# JSON or a manifest richer than the gates.toml subset. Several members declare
+# no dependency at all, and most of the rest depend only on the config reader.
 #
 # Config is read by `gates-config`, a dependency-free reader for the TOML subset
 # these gates use, rather than by pulling `toml` + `serde` into every gate that
@@ -21,9 +22,13 @@
 resolver = "2"
 members = [
   "authority-check",
+  "build-output-secret-scan",
   "check-no-id-refs",
   "check-test-hangs",
+  "ci-surface-check",
+  "ci-usage",
   "claude-guard",
+  "comment-audit",
   "contract-set-drift",
   "dev-preflight",
   "docs-curation-check",
@@ -33,8 +38,11 @@ members = [
   "graph-audit",
   "layer-boundary-check",
   "orphan-sweep",
+  "pending-button-check",
+  "pr-pipeline",
   "price-table-check",
   "prompt-id",
+  "release-notes",
   "render-agent-docs",
   "rust-effective-diff",
   "skill-audit",
@@ -45,6 +53,8 @@ members = [
   "test-script-check",
   "trophy-check",
   "vendor-attribution-check",
+  "vendor-source",
+  "web-bundle-budget",
   "workspace-isolation-check",
 ]
 
@@ -59,6 +69,10 @@ regex = "1"
 serde_json = "1"
 proc-macro2 = { version = "1", default-features = false }
 sha2 = { version = "0.11", default-features = false }
+serde = { version = "1", features = ["derive"] }
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+aho-corasick = "1"
+tempfile = "3"
 
 [workspace.lints.clippy]
 absolute_paths = "warn"

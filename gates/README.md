@@ -38,6 +38,15 @@ braces**. See [rules/testing-gates.md](../rules/testing-gates.md).
 | [`rust/price-table-check`](rust/price-table-check) | Rust | A shipped price table against a published reference |
 | [`rust/trophy-check`](rust/trophy-check) | Rust | Every test a plan promised must be a test the runner can enumerate |
 | [`rust/dev-preflight`](rust/dev-preflight) | Rust | Reap the orphan that makes the next dev launch look like a hang |
+| [`rust/ci-surface-check`](rust/ci-surface-check) | Rust | Every GitHub Actions trigger, job and step carries a reason in a manifest; an unlisted one and a stale entry both fail |
+| [`rust/release-notes`](rust/release-notes) | Rust | Every `feat`/`fix` commit carries a `Release-note:` trailer; drafts and prints the release notes from them |
+| [`rust/pending-button-check`](rust/pending-button-check) | Rust | A Svelte `<Button>` that relabels while busy must pass `loading`, not only `disabled` |
+| [`rust/web-bundle-budget`](rust/web-bundle-budget) | Rust | Raw-byte budgets for built JavaScript and CSS: total, and the largest single asset |
+| [`rust/build-output-secret-scan`](rust/build-output-secret-scan) | Rust | Fails a release job when a named secret's value landed in build output a CI cache would save |
+| [`rust/pr-pipeline`](rust/pr-pipeline) | Rust | Buckets open PRs as ready, needs-review or blocked from merge-tree, commits per author and SHA-stamped review markers |
+| [`rust/ci-usage`](rust/ci-usage) | Rust | Attributes GitHub Actions billed minutes to workflows and jobs, checked against the billing report |
+| [`rust/comment-audit`](rust/comment-audit) | Rust | How much prose lives in Rust source; an autoresearch evaluator with floors that stop a loop deleting docs to win |
+| [`rust/vendor-source`](rust/vendor-source) | Rust | Copies a pinned crate's source at an exact revision, with a per-file attribution header |
 | [`ts/check-remote-recovery.ts`](ts/check-remote-recovery.ts) | TypeScript | A failure branch that offers the reader nothing fails the push |
 | [`ts/remote-state.ts`](ts/remote-state.ts) | TypeScript | The `RemoteState<T>` type the gate above backs up — the primary mechanism |
 | [`ts/setup-git-keepalive.ts`](ts/setup-git-keepalive.ts) | TypeScript | SSH keepalive so a long hook does not lose the push transport |
@@ -92,17 +101,30 @@ cargo install --path gates/rust/trophy-check
 cargo install --path gates/rust/dev-preflight
 cargo install --path gates/rust/task-gates
 cargo install --path gates/rust/skill-audit
+cargo install --path gates/rust/ci-surface-check
+cargo install --path gates/rust/release-notes
+cargo install --path gates/rust/pending-button-check
+cargo install --path gates/rust/web-bundle-budget
+cargo install --path gates/rust/build-output-secret-scan
+cargo install --path gates/rust/pr-pipeline
+cargo install --path gates/rust/ci-usage
+cargo install --path gates/rust/comment-audit
+cargo install --path gates/rust/vendor-source
 cargo install target-gc                             # its own crate; then: target-gc install
 ```
 
-Twenty-three members, and still **four** external dependencies — `regex`,
-`serde_json`, `proc-macro2`, and `sha2` for the guard's content-trust hash.
-Several members declare no dependency at all, and several more depend only on
-the in-workspace config reader
-([rules/dependency-hygiene.md](../rules/dependency-hygiene.md)). Config is read
-by `gates-config`, a dependency-free reader for the small TOML subset these
-gates use, rather than by pulling `toml` + `serde` into a binary a git hook has
-to build.
+Thirty-five members and seven external runtime dependencies: `regex`,
+`serde_json`, `proc-macro2`, `sha2` for the guard's content-trust hash,
+`aho-corasick` (already in the graph through `regex`) for the secret scan, and
+`serde` with `toml` for exactly two crates. `pr-pipeline` and `ci-usage`
+deserialize `gh` JSON with `serde` derives; `ci-surface-check` reads a manifest
+of arrays of tables and inline tables, which the config subset does not cover.
+`tempfile` is a dev-dependency only. Several members declare no dependency at
+all, and most of the rest depend only on the in-workspace config reader
+([rules/dependency-hygiene.md](../rules/dependency-hygiene.md)). `gates.toml`
+itself is read by `gates-config`, a dependency-free reader for the small TOML
+subset these gates use, so no gate pulls `toml` + `serde` just to read its own
+settings.
 
 The same reasoning keeps HTTP out. The two gates that compare against a remote
 document — `contract-set-drift` and `price-table-check` — read LOCAL files and
@@ -111,7 +133,7 @@ that opens its own socket cannot run offline, cannot be tested without one, and
 would put a client stack into a workspace a git hook has to build.
 
 ```bash
-cargo test  --manifest-path gates/rust/Cargo.toml   # 314 tests
+cargo test  --manifest-path gates/rust/Cargo.toml
 cargo clippy --manifest-path gates/rust/Cargo.toml --all-targets
 ```
 

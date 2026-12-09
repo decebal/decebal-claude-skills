@@ -61,6 +61,13 @@ run_gate "[hygiene] vendored deps carry their attribution" \
 CHANGED=$(git diff --name-only "$BASE" HEAD | tr '\n' ' ')
 run_gate "[hygiene] docs hold current truth" \
   "docs-curation-check --config '$REPO_ROOT/gates.toml' --changed $CHANGED"
+run_gate "[hygiene] every feat/fix commit carries a release note" \
+  "release-notes --config '$REPO_ROOT/gates.toml' check-range '$BASE..HEAD'"
+
+if has_scope workflow; then
+  run_gate "[workflow] every CI trigger, job and step has a reason" \
+    "ci-surface-check --config '$REPO_ROOT/gates.toml' --repo-root '$REPO_ROOT'"
+fi
 
 # ── 5. Per scope ─────────────────────────────────────────────────────────────
 if has_scope backend; then
@@ -93,6 +100,12 @@ if has_scope frontend; then
     "authority-check --config '$REPO_ROOT/gates.toml'"
   run_gate "[frontend] remote failures offer a way out" \
     "bun gates/ts/check-remote-recovery.ts apps/web/src packages/ui/src"
+  run_gate "[frontend] a busy button shows a spinner" \
+    "pending-button-check --config '$REPO_ROOT/gates.toml'"
+  # `web-bundle-budget` is deliberately absent: it measures a fresh build, and
+  # a production web build does not fit this hook's ceiling. Run it in the same
+  # step as the build (`bun run build && web-bundle-budget --config gates.toml`)
+  # in CI or a local gate runner, never against a `dist` left on disk.
 fi
 
 # ── 6. Gates that need a document fetched first ──────────────────────────────

@@ -1,0 +1,21 @@
+# comment-audit — how much prose lives in Rust source instead of docs/.
+#
+# With no arguments it speaks the autoresearch JSONL evaluator protocol on
+# stdin/stdout. A candidate may not touch a manifest, so a loop builds the
+# binary once, before the run, and names it by absolute path in its contract.
+[package]
+name = "comment-audit"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "comment-audit"
+path = "src/main.rs"
+
+[dependencies]
+gates-config.workspace = true
+
+[lints]
+workspace = true
