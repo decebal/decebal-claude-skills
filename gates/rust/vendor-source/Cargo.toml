@@ -1,0 +1,12 @@
+# vendor-source — copy pinned Rust source with a per-file attribution header.
+[package]
+name = "vendor-source"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,0 +1,23 @@
+# release-notes — the `Release-note:` commit trailer, checked and assembled.
+#
+# A commit-msg hook runs it on every commit, so its only dependency is the
+# in-workspace config reader.
+[package]
+name = "release-notes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "release-notes"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+gates-config.workspace = true
+
+[lints]
+workspace = true

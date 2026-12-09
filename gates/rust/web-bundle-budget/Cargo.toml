@@ -1,0 +1,13 @@
+# web-bundle-budget — raw-byte budgets for built web JavaScript and CSS.
+[package]
+name = "web-bundle-budget"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+gates-config.workspace = true
+
+[lints]
+workspace = true

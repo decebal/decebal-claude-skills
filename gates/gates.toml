@@ -254,3 +254,62 @@ index           = "docs/README.md"
 index_max_lines = "150"
 link_roots      = ["docs", "README.md", "CLAUDE.md", ".claude"]
 link_skip       = ["docs/reports/assets/**"]
+
+# ── CI surface ───────────────────────────────────────────────────────────────
+# CI runs a step only when it cannot run on a laptop or must run on the trunk.
+# The manifest lists each workflow's triggers, jobs and steps with a reason;
+# `ci-surface-check --print-skeleton` prints the entries the workflows need.
+# `policy` is the line printed under every failure: name your decision record.
+
+[ci-surface]
+manifest  = "ci/ci-surface.toml"
+workflows = ".github/workflows"
+policy    = "CI runs a step only when it cannot run on a laptop. Move the check into a hook, or list it in ci/ci-surface.toml."
+
+# ── Release notes ────────────────────────────────────────────────────────────
+# `release-notes check-msg` in commit-msg; `draft` and `body` at release time.
+
+[release-notes]
+product = "My App"
+dir     = "docs/releases"
+guide   = "docs/guides/releasing.md#release-notes"
+
+# ── A busy button shows it ───────────────────────────────────────────────────
+
+[pending-button]
+roots = ["apps/web/src", "packages"]
+
+# ── Web bundle budget ────────────────────────────────────────────────────────
+# KiB, raw bytes on disk. Lower a budget when a build comes in well under it.
+# Run it in the same step as the build, never against a `dist` left on disk: a
+# stale build passes a regression and a missing one exits 2.
+
+[web-bundle-budget]
+dist               = "apps/web/build"
+max_js_kib         = "1200"
+max_css_kib        = "200"
+max_largest_js_kib = "400"
+
+# ── PR pipeline and CI minutes ───────────────────────────────────────────────
+# Defaults for `--repo` / `--trunk`, so neither needs typing.
+
+[pr-pipeline]
+repo  = "owner/name"
+trunk = "main"
+
+[ci-usage]
+repo      = "owner/name"
+cache_dir = ".cache/ci-usage"
+
+# ── Comment audit ────────────────────────────────────────────────────────────
+# The evaluator needs all four floors, measured on the trunk: a default floor
+# would let a loop win by deleting what it counts.
+
+[comment-audit]
+roots                   = ["apps/api/src", "crates"]
+docs                    = "docs"
+block_budget            = "6"
+min_files               = "400"
+min_docs_lines          = "20000"
+max_undocumented_public = "800"
+max_block_comment_files = "0"

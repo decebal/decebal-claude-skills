@@ -1,0 +1,18 @@
+# pending-button-check — a `<Button>` that says it is working must show it on
+# the button, through `loading`, not just by disabling and relabelling.
+[package]
+name = "pending-button-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "pending-button-check"
+path = "src/main.rs"
+
+[dependencies]
+gates-config.workspace = true
+
+[lints]
+workspace = true

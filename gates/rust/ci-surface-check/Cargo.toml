@@ -1,0 +1,26 @@
+# ci-surface-check — every GitHub Actions trigger, job and step must carry a
+# reason in a manifest: CI runs only what cannot run on a laptop.
+#
+# `toml` + `serde` read the manifest's arrays of tables and inline tables, which
+# the gates-config subset does not cover. gates.toml only says where it lives.
+[package]
+name = "ci-surface-check"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[[bin]]
+name = "ci-surface-check"
+path = "src/main.rs"
+
+[lib]
+path = "src/lib.rs"
+
+[dependencies]
+gates-config.workspace = true
+serde.workspace = true
+toml.workspace = true
+
+[lints]
+workspace = true
