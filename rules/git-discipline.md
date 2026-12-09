@@ -103,7 +103,13 @@ Both land the work under a new SHA, so anything that reasons about ancestry lies
 
 ## Branch discipline
 
-- **NEVER push to the trunk.** No exceptions.
+- **NEVER push to the trunk**, unless the repo's own instructions make it a
+  commit-to-trunk repo.
+- **A push the owner must approve (a release, a tag, a publish): ask once with
+  the question tool, then run it yourself.** Never stop with push commands for
+  the owner to paste, and verify the result with `git ls-remote`. 2026-12-09:
+  a release ended on "the user must push manually", and the owner answered
+  "you should not need to wait on me to push, do it".
 - **NEVER create a branch without explicit permission** in the current message.
 - **NEVER bypass the hooks**: no `--no-verify`, no skip env var.
 - **Before EVERY push, read both:**
