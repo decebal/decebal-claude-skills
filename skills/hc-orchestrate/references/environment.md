@@ -72,8 +72,8 @@ Contract: read ~/.claude/skills/hc-orchestrate/references/child.md and follow it
 **Per-session file**, `~/.local/state/hc-orchestrate/<batch>/<name>.md`: the
 role, the item (bead id, PR number, file set, hypothesis), the worktree, and
 the done-when for this session alone. A reviewer's file says what it reviews
-(`the diff of <builder> at the head named in each REVIEW message`) and where
-it writes findings.
+(the finished work at the heads named in the REVIEW message, against the
+batch's done-when) and where it writes findings.
 
 ## 4. Launch and verify
 

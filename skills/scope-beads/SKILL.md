@@ -1,6 +1,6 @@
 ---
 name: scope-beads
-description: Invoke when splitting a feature into multiple beads, prompts, or sub-tasks — and whenever /create-prompt emits more than one prompt. Enforces trunk-based development — one feature = one short-lived branch = one PR; each bead/prompt is a slice (commit) on that single branch; parallel agents converge on that branch; NEVER a PR per bead, prompt, or agent.
+description: Invoke when splitting a feature into multiple beads, prompts, or sub-tasks — and whenever /create-prompt emits more than one prompt. Enforces trunk-based development — one feature = one short-lived branch = one PR; each bead/prompt is a slice (commit) on that single branch; parallel agents converge on that branch; never a PR per bead, prompt, or agent.
 ---
 
 # scope-beads — trunk-based work organization

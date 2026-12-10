@@ -29,7 +29,7 @@ Running each test in its own process structurally isolates process-global state:
 
 Compile the test binaries **once** into an archive, then fan the archive out across runners with a deterministic partition (`hash:i/N`). The aggregate check is green only if every shard is.
 
-**A test group must never split across machines** — a group serializes only within one process-set. Run the whole group on ONE shard and EXCLUDE it from the partitions. If your config expresses that in more than one place, say so in the file: adding one group-member test then means updating all of them.
+**A test group must never split across machines** — a group serializes only within one process-set. Run the whole group on one shard and exclude it from the partitions. If your config expresses that in more than one place, say so in the file: adding one group-member test then means updating all of them.
 
 Coverage runs as a single, deliberately **unsharded** instrumented pass.
 

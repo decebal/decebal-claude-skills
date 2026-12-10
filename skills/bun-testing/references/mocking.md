@@ -105,7 +105,7 @@ misunderstood:
    register it at the very top of the test file before importing the subject, or in a
    preload (`bunfig.toml` `[test] preload = ["./setup.ts"]`).
 
-### CRITICAL: provide the COMPLETE export surface
+### Provide the complete export surface
 
 A **partial** factory silently drops every export you didn't list. A later-running file
 that imports one of the dropped names crashes with

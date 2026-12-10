@@ -3,17 +3,16 @@
 ## Instrument before theorizing
 
 If you have a bug you can't explain and a guess at the cause, write the log line
-FIRST — one that captures the exact event chain (flags, target, payload, stack
-trace, timestamps) — then read it. Theorizing for an hour without evidence is the
-most expensive failure mode there is. If a log server or a tail tool is available,
+first: one that captures the exact event chain (flags, target, payload, stack
+trace, timestamps). Then read it. If a log server or a tail tool is available,
 use it; do not reason about what the log *would* say.
 
 ## Revert before layering
 
-If a "fix" doesn't fix the bug, revert it BEFORE trying the next fix. Layered
-guesses are how a five-minute regression becomes a four-hour session that breaks
-more than it fixes. Worth re-saying: when an attempted fix fails,
-`git checkout HEAD -- <file>` first, then try the next idea.
+If a fix does not fix the bug, undo it before trying the next one: layered
+guesses turn a five-minute regression into a four-hour session. Reverse your own
+edit with the edit tool; `git checkout -- <file>` would also discard uncommitted
+work that is not part of the fix ([git-discipline.md](git-discipline.md)).
 
 ## Identify the regression commit
 

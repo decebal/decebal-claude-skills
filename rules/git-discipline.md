@@ -3,7 +3,7 @@
 Portable. No stack assumptions beyond git + a forge with squash or rebase merges.
 The incidents behind these rules: `~/.claude/rules-reference/git-discipline-incidents.md`.
 
-## Before you commit: confirm the branch is LIVE (first thing, every session)
+## Before you commit: confirm the branch is live
 
 **The most expensive git failure: committing onto a merged (dead) branch.** 61
 commits once landed on a branch after its PR had merged, and none reached the
@@ -49,7 +49,7 @@ it. The rule was written down and loaded, and did not hold.
 
 ## One PR = one commit per author, merged by rebase
 
-**A PR reaches the trunk as at most ONE commit per author, and the forge
+**A PR reaches the trunk as at most one commit per author, and the forge
 rebase-merges.** Each commit that lands is then a commit that was reviewed and
 tested; a squash merge invents a new commit nobody ran anything against, which
 is what makes ancestry checks lie. One commit per author, not one per PR, so
@@ -103,16 +103,16 @@ Both land the work under a new SHA, so anything that reasons about ancestry lies
 
 ## Branch discipline
 
-- **NEVER push to the trunk**, unless the repo's own instructions make it a
+- **Never push to the trunk**, unless the repo's own instructions make it a
   commit-to-trunk repo.
 - **A push the owner must approve (a release, a tag, a publish): ask once with
   the question tool, then run it yourself.** Never stop with push commands for
   the owner to paste, and verify the result with `git ls-remote`. 2026-12-09:
   a release ended on "the user must push manually", and the owner answered
   "you should not need to wait on me to push, do it".
-- **NEVER create a branch without explicit permission** in the current message.
-- **NEVER bypass the hooks**: no `--no-verify`, no skip env var.
-- **Before EVERY push, read both:**
+- **Never create a branch without explicit permission** in the current message.
+- **Never bypass the hooks**: no `--no-verify`, no skip env var.
+- **Before every push, read both:**
   ```bash
   git branch --show-current                # must not be the trunk
   git rev-parse --abbrev-ref @{upstream}   # must not be origin/<trunk>

@@ -7,9 +7,9 @@ argument-hint: "[target]"
 
 Identify opportunities to add moments of joy, personality, and unexpected polish that transform functional interfaces into delightful experiences.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: what's appropriate for the domain (playful vs professional vs quirky vs elegant).
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic. Additionally gather: what's appropriate for the domain (playful vs professional vs quirky vs elegant).
 
 ---
 
@@ -40,7 +40,7 @@ Identify where delight would enhance (not distract from) the experience:
 
 If any of these are unclear from the codebase, ask the user directly to clarify what you cannot infer.
 
-**CRITICAL**: Delight should enhance usability, never obscure it. If users notice the delight more than accomplishing their goal, you've gone too far.
+Delight should enhance usability, never obscure it. If users notice the delight more than accomplishing their goal, you've gone too far.
 
 ## Delight Principles
 
@@ -142,7 +142,7 @@ Add personality and joy through these methods:
 "Rescue me" (tooltip)
 ```
 
-**IMPORTANT**: Match copy personality to brand. Banks shouldn't be wacky, but they can be warm.
+Match copy personality to brand. Banks shouldn't be wacky, but they can be warm.
 
 ### Illustrations & Visual Personality
 
@@ -200,7 +200,7 @@ Add personality and joy through these methods:
 - Typing sounds for chat/messaging
 - Ambient background audio (very subtle)
 
-**IMPORTANT**:
+**Sound rules**:
 - Respect system sound settings
 - Provide mute option
 - Keep volumes quiet (subtle cues, not alarms)
@@ -277,9 +277,9 @@ Loading messages — write ones specific to your product, not generic AI filler:
 - React Spring (spring physics)
 - Popmotion (animation primitives)
 
-**IMPORTANT**: File size matters. Compress images, optimize animations, lazy load delight features.
+File size matters. Compress images, optimize animations, lazy load delight features.
 
-**NEVER**:
+**Avoid**:
 - Delay core functionality for delight
 - Force users through delightful moments (make skippable)
 - Use delight to hide poor UX

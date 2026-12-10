@@ -95,7 +95,7 @@ For any statement like "X is not possible" or "Y is the only way":
 </research_quality_assurance>
 
 <incremental_output>
-**CRITICAL: Write findings incrementally to prevent token limit failures**
+Write findings incrementally, so a crash or compaction loses nothing.
 
 Instead of generating full FINDINGS.md at the end:
 1. Create FINDINGS.md with structure skeleton

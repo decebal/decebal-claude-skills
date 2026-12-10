@@ -7,9 +7,9 @@ argument-hint: "[feature (page, route, component...)]"
 
 Analyze and redesign the feature to perfectly match our design system standards, aesthetics, and established patterns.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first.
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic.
 
 ---
 
@@ -23,7 +23,7 @@ Before making changes, deeply understand the context:
    - Component patterns and conventions
    - Design tokens (colors, typography, spacing)
    
-   **CRITICAL**: If something isn't clear, ask. Don't guess at design system principles.
+   If something isn't clear, ask. Don't guess at design system principles.
 
 2. **Analyze the current feature**: Assess what works and what doesn't:
    - Where does it deviate from design system patterns?
@@ -35,7 +35,7 @@ Before making changes, deeply understand the context:
    - Which styles need to use design tokens instead of hard-coded values?
    - How can UX patterns match established user flows?
    
-   **IMPORTANT**: Great design is effective design. Prioritize UX consistency and usability over visual polish alone. Think through the best possible experience for your use case and personas first.
+   Great design is effective design. Prioritize UX consistency and usability over visual polish alone. Think through the best possible experience for your use case and personas first.
 
 ## Execute
 
@@ -50,7 +50,7 @@ Systematically address all inconsistencies across these dimensions:
 - **Accessibility**: Verify contrast ratios, focus states, ARIA labels match design system requirements.
 - **Progressive Disclosure**: Match information hierarchy and complexity management to established patterns.
 
-**NEVER**:
+**Avoid**:
 - Create new one-off components when design system equivalents exist
 - Hard-code values that should use design tokens
 - Introduce new patterns that diverge from the design system

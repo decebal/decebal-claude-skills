@@ -7,9 +7,9 @@ argument-hint: "[target]"
 
 Analyze a feature and strategically add animations and micro-interactions that enhance understanding, provide feedback, and create delight.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: performance constraints.
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic. Additionally gather: performance constraints.
 
 ---
 
@@ -32,7 +32,7 @@ Analyze where motion would improve the experience:
 
 If any of these are unclear from the codebase, ask the user directly to clarify what you cannot infer.
 
-**CRITICAL**: Respect `prefers-reduced-motion`. Always provide non-animated alternatives for users who need them.
+Respect `prefers-reduced-motion`. Always provide non-animated alternatives for users who need them.
 
 ## Plan Animation Strategy
 
@@ -43,7 +43,7 @@ Create a purposeful animation plan:
 - **Transition layer**: Which state changes need smoothing?
 - **Delight layer**: Where can we surprise and delight?
 
-**IMPORTANT**: One well-orchestrated experience beats scattered animations everywhere. Focus on high-impact moments.
+One well-orchestrated experience beats scattered animations everywhere. Focus on high-impact moments.
 
 ## Implement Animations
 
@@ -151,7 +151,7 @@ Use appropriate techniques for each animation:
 }
 ```
 
-**NEVER**:
+**Avoid**:
 - Use bounce or elastic easing curves—they feel dated and draw attention to the animation itself
 - Animate layout properties (width, height, top, left)—use transform instead
 - Use durations over 500ms for feedback—it feels laggy

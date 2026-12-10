@@ -51,7 +51,7 @@ See [testing-gates.md](testing-gates.md).
 
 Any claim about a running system or a data store — a toggle's value, a config
 "default", an allowlist, whether something is connected, **who changed what** —
-MUST come from the actual data. Never from memory, inference, or "it defaults to
+must come from the actual data. Never from memory, inference, or "it defaults to
 X". Guessing here produces confidently-wrong statements. If you are about to state
 a runtime fact you did not just read, stop and read it.
 
@@ -71,7 +71,7 @@ a runtime fact you did not just read, stop and read it.
 - **A data-access tool can be bound to the WRONG or STALE store.** Run a cheap
   stats/health probe first and check the date range and row count. Stale (old dates,
   tiny counts, missing record types you expect) means the tool is pointed at a dev
-  or archived copy — do NOT conclude "no records exist". Find the live path and
+  or archived copy — do not conclude "no records exist". Find the live path and
   read it directly.
 - **File size means nothing for a write-ahead-log-backed store.** A 0-byte
   database file with the data in adjacent segment files is normal. The data is
