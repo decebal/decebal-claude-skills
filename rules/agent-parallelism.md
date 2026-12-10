@@ -52,10 +52,10 @@ and contention than you win in latency.
 
 Latency-bound agent work parallelizes. Compiles do not.
 
-**NEVER run two builds at once. Not per-worktree, not "a workflow compiling while a
-push runs its gates". ONE build on the machine at a time, and wait.** A worktree
-removes the LOCK contention, not the CPU contention, so concurrency here is not a
-speed/safety trade — it is slower in wall clock AND it fails gates.
+**One build on the machine at a time**, across worktrees too, and including a
+workflow compiling while a push runs its gates: wait for the other to finish. A
+worktree removes the lock contention, not the CPU contention, so two concurrent
+builds are slower in wall clock and fail gates.
 
 Before starting anything that compiles — and before diagnosing a timing-out gate —
 check the compiler process count and wait for zero.
@@ -64,7 +64,7 @@ check the compiler process count and wait for zero.
 
 - **Count PROCESSES, never grep matches** — `pgrep -x <name> | wc -l`.
 - **A per-worktree build dir is not the only lock.** Package-manager caches are
-  usually ONE lock for the whole machine. When diagnosing a stalled command, `lsof <cache-lock-path>` names the holder.
+  usually one lock for the whole machine. When diagnosing a stalled command, `lsof <cache-lock-path>` names the holder.
 - **Never build in the tree you are about to push from.** A concurrent build holds
   the lock, and the gate then burns its entire budget waiting.
 
@@ -78,7 +78,7 @@ On APFS, seed the build directory with `cp -Rc` — a clonefile, copy-on-write, 
 
 **Detail:** `~/.claude/rules-reference/agent-parallelism-measurements.md` — cold build cost (3m40s after cloning vs timeout before).
 
-## ALWAYS clean up — but `du` LIES about what you get back
+## Clean up, and do not trust `du` for what you get back
 
 The moment work is pushed, remove the worktree AND its build directory. Nothing else reclaims them.
 

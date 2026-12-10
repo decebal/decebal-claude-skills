@@ -12,7 +12,7 @@ convenient milestone.
   show `done`". Task state, tests passing, and code pushed are *bookkeeping*, not
   proof the feature works.
 - **Size is never a signal.** PR size, diff size, stack depth, and number of open
-  PRs are NOT completion criteria and NEVER a reason to pause, split, or "merge the
+  PRs are not completion criteria and never a reason to pause, split, or "merge the
   base first". A feature ships as one complete PR and merges when the FEATURE is
   done, however large. Do not editorialize about size — ever.
 - **Discovered work is in scope.** Work you find while building (a follow-on, a

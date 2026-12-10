@@ -7,9 +7,9 @@ argument-hint: "[target]"
 
 Increase visual impact and personality in designs that are too safe, generic, or visually underwhelming, creating more engaging and memorable experiences.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first.
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic.
 
 ---
 
@@ -33,7 +33,7 @@ Analyze what makes the design feel too safe or boring:
 
 If any of these are unclear from the codebase, ask the user directly to clarify what you cannot infer.
 
-**CRITICAL**: "Bolder" doesn't mean chaotic or garish. It means distinctive, memorable, and confident. Think intentional drama, not random chaos.
+"Bolder" doesn't mean chaotic or garish. It means distinctive, memorable, and confident. Think intentional drama, not random chaos.
 
 **WARNING - AI SLOP TRAP**: When making things "bolder," AI defaults to the same tired tricks: cyan/purple gradients, glassmorphism, neon accents on dark backgrounds, gradient text on metrics. These are the OPPOSITE of bold—they're generic. Review ALL the DON'T guidelines in the frontend-design skill before proceeding. Bold means distinctive, not "more effects."
 
@@ -46,7 +46,7 @@ Create a strategy to increase impact while maintaining coherence:
 - **Risk budget**: How experimental can we be? Push boundaries within constraints.
 - **Hierarchy amplification**: Make big things BIGGER, small things smaller (increase contrast)
 
-**IMPORTANT**: Bold design must still be usable. Impact without function is just decoration.
+Bold design must still be usable. Impact without function is just decoration.
 
 ## Amplify the Design
 
@@ -92,7 +92,7 @@ Systematically increase impact across these dimensions:
 - **Full-bleed elements**: Use full viewport width/height for impact
 - **Unexpected proportions**: Golden ratio? Throw it out. Try 70/30, 80/20 splits
 
-**NEVER**:
+**Avoid**:
 - Add effects randomly without purpose (chaos ≠ bold)
 - Sacrifice readability for aesthetics (body text must be readable)
 - Make everything bold (then nothing is bold - need contrast)

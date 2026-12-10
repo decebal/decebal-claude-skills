@@ -24,8 +24,8 @@ to or recovered.
 ## Invariants
 
 1. **Never one-to-one.** Every delegation starts at least 2 sessions, and 4 by
-   default. One item is split by role (see Fan-out); it is never handed to a
-   single child.
+   default (owner policy). One item is split by context (see Fan-out); it is
+   never handed to a single child.
 2. **Every terminal has an owner that outlives it or hands it on.** A child
    started without `--outlive-parent` dies with its parent; one started with it
    must be named, labelled and cleaned up by someone. An unlabelled survivor is
@@ -50,20 +50,26 @@ to or recovered.
 
 ## Fan-out: how many sessions, doing what
 
-Count the work first, then pick the row. Live sessions stay at 4 or fewer; the
-rest queue and start as lanes finish.
+Live sessions stay at 4 or fewer; the rest queue and start as lanes finish.
+Split by context: each session gets a piece of work whose files, sources or
+questions do not overlap with a sibling's. Independent items get one lane each.
+A single item is split along whatever seams it has, picking from this menu:
 
-| The work | Sessions | Roles |
+| Role | Pick it when | Owns |
 |---|---|---|
-| 4+ independent items (beads, PRs, files, packages) | 4 live, rest queued | one lane per item |
-| 2 or 3 independent items | items + 1, up to 4 | one lane per item, plus one read-only reviewer that reviews each lane's diff on its DONE |
-| 1 item that writes code | 3 or 4 | **builder** (owns the source files), **tester** (owns the test files, writes them from the spec, not from the builder's code), **reviewer** (read-only, reviews the builder's diff at each DONE), and **scout** when the item needs state read, a repro, or a map of the code first |
-| 1 item that is a question or a bug with no known cause | 2 to 4 | **investigators**, each on a different hypothesis, source or layer; each writes findings to a file |
-| A multi-step flow (design, review rounds, build, ship) | 1 conductor per flow, 2+ flows or 1 flow + its reviewers | `references/flows.md` |
+| **builder** | the item writes code | the source files |
+| **tester** | the tests can be written from the spec independently of the code | the test files |
+| **scout** | state must be read, a repro built or the code mapped before building | nothing; findings file |
+| **investigator** | a question or a bug with no known cause; one per hypothesis, source or layer | nothing; findings file |
+| **reviewer** | once, at the end, against the batch's done-when | nothing; findings file |
+| **conductor** | a multi-step flow (design, build, ship); see `references/flows.md` | the flow |
 
-- **Disjoint files are the contract.** Builder and tester never edit the same
-  file; reviewers and scouts edit nothing. When two roles would touch one file,
-  merge the roles instead of sharing the file.
+- **One review, at the end.** The reviewer checks the finished work against the
+  done-when once, not each lane's DONE or each stage. Per-step review costs
+  more and catches no more. Send its specific findings back to the owning
+  session and cap fix rounds at two.
+- **Disjoint files are the contract.** No two roles edit the same file; read-only
+  roles edit nothing. When two roles would touch one file, merge them.
 - **Compiling sessions count against the build cap**: at most `cores / 4` of
   them (3 on 12 cores) may build at once, and all builds still go through the
   lock. Read-only sessions do not count, which is why 4 is usually 3 builders
@@ -138,9 +144,9 @@ Every child follows `references/child.md`; the batch brief points to it.
 ## Talk
 
 - **Prefix what you send** with who you are: `"From <name>: ..."`.
-- **Route between roles yourself.** On a builder's DONE, send the reviewer
-  `"From <you>: REVIEW <builder> head <sha>"`; send the reviewer's findings
-  file to the builder. Siblings do not message each other.
+- **Route between roles yourself.** When the work is done, send the reviewer
+  `"From <you>: REVIEW <batch> head <sha>"`; send its findings file to the
+  owning session. Siblings do not message each other.
 - **Relay owner decisions verbatim, dated**, with the question they answer:
   `"Owner decision (2026-12-06): round-2 nit -> record at Reflect."`
 - **Broadcast tokens** for shared state: `DISK STOP` / `DISK OK`,

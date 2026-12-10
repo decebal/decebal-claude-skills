@@ -7,9 +7,9 @@ argument-hint: "[target]"
 
 Assess and improve typography that feels generic, inconsistent, or poorly structured — turning default-looking text into intentional, well-crafted type.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first.
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic.
 
 ---
 
@@ -42,7 +42,7 @@ Analyze what's weak or generic about the current type:
    - Are font weights used consistently? (Not bold in one section, semibold in another for the same role)
    - Is letter-spacing intentional or default everywhere?
 
-**CRITICAL**: The goal isn't to make text "fancier" — it's to make it clearer, more readable, and more intentional. Good typography is invisible; bad typography is distracting.
+The goal isn't to make text "fancier" — it's to make it clearer, more readable, and more intentional. Good typography is invisible; bad typography is distracting.
 
 ## Plan Typography Improvements
 
@@ -93,7 +93,7 @@ Build a clear type scale:
 - Don't use more than 3-4 weights (Regular, Medium, Semibold, Bold is plenty)
 - Load only the weights you actually use (each weight adds to page load)
 
-**NEVER**:
+**Avoid**:
 - Use more than 2-3 font families
 - Pick sizes arbitrarily — commit to a scale
 - Set body text below 16px

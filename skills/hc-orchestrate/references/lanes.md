@@ -37,9 +37,9 @@ Launch one, confirm it booted (`hc get <item>` → `first_message.sent: true`,
 compiling lanes at or under `cores / 4`; queue the rest in `roster.md` and
 start the next one as each lane is verified and removed.
 
-With 2 or 3 items, add one read-only reviewer lane (`--label role=reviewer`,
-no worktree of its own) so the batch is never a single child per item with
-nobody checking. On each lane's DONE, send it `REVIEW <item> head <sha>`.
+With 2 or 3 items, a read-only reviewer can fill a slot (`--label role=reviewer`,
+no worktree of its own). It reviews once, when every lane is in: send it
+`REVIEW <batch>` with each lane's head SHA.
 
 ## Run the loop
 

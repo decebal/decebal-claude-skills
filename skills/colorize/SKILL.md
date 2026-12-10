@@ -7,9 +7,9 @@ argument-hint: "[target]"
 
 Strategically introduce color to designs that are too monochromatic, gray, or lacking in visual warmth and personality.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: existing brand colors.
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic. Additionally gather: existing brand colors.
 
 ---
 
@@ -33,7 +33,7 @@ Analyze the current state and identify opportunities:
 
 If any of these are unclear from the codebase, ask the user directly to clarify what you cannot infer.
 
-**CRITICAL**: More color ≠ better. Strategic color beats rainbow vomit every time. Every color should have a purpose.
+More color ≠ better. Strategic color beats rainbow vomit every time. Every color should have a purpose.
 
 ## Plan Color Strategy
 
@@ -44,7 +44,7 @@ Create a purposeful color introduction plan:
 - **Accent colors**: Which colors provide contrast and highlights? (30% and 10%)
 - **Application strategy**: Where does each color appear and why?
 
-**IMPORTANT**: Color should enhance hierarchy and meaning, not create chaos. Less is more when it matters more.
+Color should enhance hierarchy and meaning, not create chaos. Less is more when it matters more.
 
 ## Introduce Color Strategically
 
@@ -118,7 +118,7 @@ Ensure color addition improves rather than overwhelms:
 - **Systematic application**: Same color meanings throughout (green always = success)
 - **Temperature consistency**: Warm palette stays warm, cool stays cool
 
-**NEVER**:
+**Avoid**:
 - Use every color in the rainbow (choose 2-4 colors beyond neutrals)
 - Apply color randomly without semantic meaning
 - Put gray text on colored backgrounds—it looks washed out; use a darker shade of the background color or transparency instead

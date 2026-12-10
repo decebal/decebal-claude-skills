@@ -11,7 +11,7 @@ out of date silently, and inflates the files that are size-ratcheted.
   who wants it knows where to look.
 - **A quote of the wrong thing you replaced.** Reproducing a bad comment in order
   to rebut it doubles its lifetime.
-- **Documentation of what you did NOT do.** A flag you considered and did not set,
+- **Documentation of what you did not do.** A flag you considered and did not set,
   an approach you rejected. That belongs in the ticket or the commit body.
 - **Restating the code.** `// increment the counter` above `count += 1`.
 - **Meta-narration in docs too** — a `.md` line that explains its own edit history

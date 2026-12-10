@@ -12,7 +12,7 @@ This document catalogs research mistakes discovered in production use, providing
 **Prevention**:
 ```xml
 <verification_checklist>
-**CRITICAL**: Verify ALL configuration scopes:
+Check every configuration scope:
 □ User/global scope - System-wide configuration
 □ Project scope - Project-level configuration files
 □ Local scope - Project-specific user overrides

@@ -17,7 +17,7 @@ Analyze the target area to identify extraction opportunities:
    - Documentation patterns
    - Import/export conventions
    
-   **CRITICAL**: If no design system exists, ask before creating one. Understand the preferred location and structure first.
+   If no design system exists, ask before creating one. Understand the preferred location and structure first.
 
 2. **Identify patterns**: Look for:
    - **Repeated components**: Similar UI patterns used multiple times (buttons, cards, inputs, etc.)
@@ -41,7 +41,7 @@ Create a systematic extraction plan:
 - **Naming conventions**: Component names, token names, prop names that match existing patterns
 - **Migration path**: How to refactor existing uses to consume the new shared versions
 
-**IMPORTANT**: Design systems grow incrementally. Extract what's clearly reusable now, not everything that might someday be reusable.
+Design systems grow incrementally. Extract what's clearly reusable now, not everything that might someday be reusable.
 
 ## Extract & Enrich
 
@@ -63,7 +63,7 @@ Build improved, reusable versions:
   - Code examples
   - Variations and combinations
 
-**NEVER**:
+**Avoid**:
 - Extract one-off, context-specific implementations without generalization
 - Create components so generic they're useless
 - Extract without considering existing design system conventions

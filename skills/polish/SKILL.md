@@ -5,9 +5,9 @@ user-invocable: true
 argument-hint: "[target]"
 ---
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: quality bar (MVP vs flagship).
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic. Additionally gather: quality bar (MVP vs flagship).
 
 ---
 
@@ -31,7 +31,7 @@ Understand the current state and goals:
    - Edge cases and error states
    - Loading and transition smoothness
 
-**CRITICAL**: Polish is the last step, not the first. Don't polish work that's not functionally complete.
+Polish is the last step, not the first. Don't polish work that's not functionally complete.
 
 ## Polish Systematically
 
@@ -180,9 +180,9 @@ Go through systematically:
 - [ ] Respects reduced motion preference
 - [ ] Code is clean (no TODOs, console.logs, commented code)
 
-**IMPORTANT**: Polish is about details. Zoom in. Squint at it. Use it yourself. The little things add up.
+Polish is about details. Zoom in. Squint at it. Use it yourself. The little things add up.
 
-**NEVER**:
+**Avoid**:
 - Polish before it's functionally complete
 - Spend hours on polish if it ships in 30 minutes (triage)
 - Introduce bugs while polishing (test thoroughly)

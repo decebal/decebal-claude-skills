@@ -7,9 +7,9 @@ argument-hint: "[target]"
 
 Identify and improve unclear, confusing, or poorly written interface text to make the product easier to understand and use.
 
-## MANDATORY PREPARATION
+## Preparation
 
-Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, you MUST run /teach-impeccable first. Additionally gather: audience technical level and users' mental state in context.
+Invoke /frontend-design — it contains design principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no design context exists yet, run /teach-impeccable first, because design work without project context comes out generic. Additionally gather: audience technical level and users' mental state in context.
 
 ---
 
@@ -32,7 +32,7 @@ Identify what makes the text unclear or ineffective:
    - What's the action? (What do we want users to do?)
    - What's the constraint? (Character limits? Space limitations?)
 
-**CRITICAL**: Clear copy helps users succeed. Unclear copy creates frustration, errors, and support tickets.
+Clear copy helps users succeed. Unclear copy creates frustration, errors, and support tickets.
 
 ## Plan Copy Improvements
 
@@ -43,7 +43,7 @@ Create a strategy for clearer communication:
 - **Tone**: How should this feel? (Helpful? Apologetic? Encouraging?)
 - **Constraints**: Length limits, brand voice, localization considerations
 
-**IMPORTANT**: Good UX writing is invisible. Users should understand immediately without noticing the words.
+Good UX writing is invisible. Users should understand immediately without noticing the words.
 
 ## Improve Copy Systematically
 
@@ -157,7 +157,7 @@ Every piece of copy should follow these rules:
 5. **Be helpful**: Tell users what to do, not just what happened
 6. **Be consistent**: Use same terms throughout (don't vary for variety)
 
-**NEVER**:
+**Avoid**:
 - Use jargon without explanation
 - Blame users ("You made an error" → "This field is required")
 - Be vague ("Something went wrong" without explanation)
