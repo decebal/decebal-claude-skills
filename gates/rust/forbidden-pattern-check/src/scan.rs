@@ -90,8 +90,17 @@ fn logical_lines(content: &str, rule: &Rule) -> Vec<(usize, String)> {
     let mut open: Option<(usize, String)> = None;
     for (index, line) in content.lines().enumerate() {
         if let Some((_, text)) = open.as_mut() {
-            text.push(' ');
-            text.push_str(line.trim());
+            let part = if rule.include_comments {
+                line
+            } else if is_comment(line) {
+                ""
+            } else {
+                code_of(line)
+            };
+            if !part.trim().is_empty() {
+                text.push(' ');
+                text.push_str(part.trim());
+            }
             if statement_ends(line) {
                 joined.extend(open.take());
             }
@@ -99,7 +108,12 @@ fn logical_lines(content: &str, rule: &Rule) -> Vec<(usize, String)> {
         }
         let number = index + 1;
         if rule.join_use_statements && opens_multiline_use(line) {
-            open = Some((number, line.trim().to_string()));
+            let head = if rule.include_comments {
+                line
+            } else {
+                code_of(line)
+            };
+            open = Some((number, head.trim().to_string()));
         } else {
             joined.push((number, line.to_string()));
         }
@@ -115,8 +129,16 @@ fn opens_multiline_use(line: &str) -> bool {
     is_use && !statement_ends(line)
 }
 
+/// A `;` hidden behind a trailing `// comment` still ends the statement, and a
+/// `;` inside a comment line does not.
 fn statement_ends(line: &str) -> bool {
-    line.trim_end().ends_with(';')
+    !is_comment(line) && code_of(line).trim_end().ends_with(';')
+}
+
+/// `line` without a trailing `//` comment. A `use` path never holds `//`, so the
+/// first one starts the comment.
+fn code_of(line: &str) -> &str {
+    line.find("//").map_or(line, |at| &line[..at])
 }
 
 /// A test file, under the conventions of every language these gates read.

@@ -49,6 +49,33 @@ fn a_joined_rule_still_reads_single_line_statements_and_following_lines() {
 }
 
 #[test]
+fn a_use_ending_in_a_trailing_comment_is_closed_and_the_next_line_read_alone() {
+    let mut r = rule(&[r"\bsymlink\("]);
+    r.join_use_statements = true;
+    let text = "use a::b; // why\nsymlink(a, b);\n";
+
+    let hits = scan("src/a.rs", text, &r);
+
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0].line, 2);
+
+    r.except = vec![Regex::new(r"^use a").unwrap()];
+    assert_eq!(scan("src/a.rs", text, &r).len(), 1);
+}
+
+#[test]
+fn a_comment_line_inside_a_joined_use_is_not_read_when_comments_are_off() {
+    let mut r = rule(&[r"\bwrite\b"]);
+    r.join_use_statements = true;
+    let text = "use std::fs::{ // write\n    // write,\n    self, // write\n};\n";
+
+    assert!(scan("src/a.rs", text, &r).is_empty());
+
+    r.include_comments = true;
+    assert_eq!(scan("src/a.rs", text, &r).len(), 1);
+}
+
+#[test]
 fn flags_a_banned_symbol_on_a_code_line() {
     let hits = scan("src/a.rs", "use keyring;\n", &rule(&[r"use\s+keyring"]));
     assert_eq!(hits.len(), 1);
