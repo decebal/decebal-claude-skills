@@ -8,8 +8,9 @@ own worktree, and reports to the parent. Children never start terminals.
 1. **One worktree per child**, detached or on the item's branch. Seed it before
    the child starts (dependencies, build directory clone); a child that discovers
    a missing install at push time has wasted its run.
-2. **One brief file for the batch** (`<dir>/brief.md`) plus, if items differ, one
-   short file per item. The brief holds:
+2. **One brief file for the batch**
+   (`~/.local/state/hc-orchestrate/<batch>/brief.md`, template in
+   `references/environment.md`) plus one short file per lane. The brief holds:
    - the outcome and the done-when for one item;
    - the files each child owns and the files its siblings own;
    - gates to run and the build lock to run them under;
@@ -32,8 +33,13 @@ recovered parent finds it again. Without it the lane dies with the parent, which
 is right only for short read-only children (a review template).
 
 Launch one, confirm it booted (`hc get <item>` → `first_message.sent: true`,
-`hc read <item> --lines 0`), then launch the rest. Keep the live count at or
-under `cores / 4` when the lanes compile.
+`hc read <item> --lines 0`), then launch the rest. Keep 4 live at most, with
+compiling lanes at or under `cores / 4`; queue the rest in `roster.md` and
+start the next one as each lane is verified and removed.
+
+With 2 or 3 items, add one read-only reviewer lane (`--label role=reviewer`,
+no worktree of its own) so the batch is never a single child per item with
+nobody checking. On each lane's DONE, send it `REVIEW <item> head <sha>`.
 
 ## Run the loop
 

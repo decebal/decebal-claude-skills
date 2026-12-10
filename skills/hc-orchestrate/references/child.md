@@ -25,6 +25,14 @@ Long results go in a file; send the path. State what you verified and what you
 did not. "Pushed" means `git ls-remote` shows your SHA, not that `git push`
 returned 0.
 
+## Your role
+
+The brief names it. A **builder** edits only the files the roster gives it. A
+**tester** writes tests from the spec and the brief, not from the builder's
+code, and edits only test files. A **reviewer**, **scout** or **investigator**
+edits nothing in the repo: it writes findings to the file its brief names and
+sends the path. Siblings do not message each other; the parent routes.
+
 ## Questions
 
 Ask your parent through `hc send` with a BLOCKED line, not in your own chat, unless
