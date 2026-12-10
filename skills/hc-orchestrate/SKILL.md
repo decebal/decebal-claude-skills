@@ -1,6 +1,6 @@
 ---
 name: hc-orchestrate
-description: The default way to delegate. Runs work as 2 to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them and keeps them recoverable. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, herdr tabs, hc send, hc wait.
+description: The default way to delegate. Runs work as 2 to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them, keeps them recoverable, and closes every batch by asking the owner to clean up the sessions and worktrees it started. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, stale sessions, clean up sessions, herdr tabs, hc send, hc wait.
 ---
 
 # hc orchestration
@@ -44,6 +44,9 @@ to or recovered.
    `first_message.sent` before assuming it arrived.
 7. **One wait per tool call.** Your messages arrive only after the tool call
    ends. A loop of waits hides every report until it finishes.
+8. **No stale sessions.** Kill and remove each child once its report is
+   verified, and end every batch by asking the owner to clean up whatever is
+   still listed, then doing it (see Finish).
 
 ## Fan-out: how many sessions, doing what
 
@@ -73,6 +76,8 @@ rest queue and start as lanes finish.
 Before the first launch, in this order. `references/environment.md` has the
 commands and the brief template.
 
+0. **Clear what is stale.** Unclosed rosters from earlier batches get the
+   close-out from Finish first.
 1. **Know your address.** `printenv HC_TERMINAL_ID`. Set: children report to
    it and `hc wait --children` sees them. Empty: you are not in an hc terminal,
    so launch with `--outlive-parent`, have children report into their batch
@@ -146,9 +151,42 @@ Every child follows `references/child.md`; the batch brief points to it.
 
 ## Finish
 
-Once a child's result is accepted: `hc kill <t>`, then `hc rm <t>`. Clean only
-what you started (`hc ls --label group=<batch>`). Remove its worktree and build
-directory after its push is verified on the remote, never before.
+**Per child, in the same turn as its report.** Once its result is verified, or
+once it has nothing left to do but wait (a merge, a deploy, a publish window):
+`hc kill <t>`, then `hc rm <t>`. Never keep a child alive "for a later step";
+do that step yourself or start a fresh session then. A child that went
+`status: done` without reporting is read (`hc read <t> --lines 0`), not left.
+
+**Per batch, before your final report.** A batch is not finished while any
+session it started is still listed. Close it out:
+
+1. **Sweep.** `hc ls --all --label group=<batch>` (and `--label flow=<flow>`
+   for conductors), checked against `roster.md`. List every leftover: live
+   sessions, finished records, worktrees, build directories.
+2. **Classify each.** Removable: report verified, worktree clean, push on the
+   remote. Kept: uncommitted work (`git -C <wt> status --porcelain`), an
+   unpushed commit, a session blocked on the owner. A kept item names why.
+3. **Ask the owner once**, with AskUserQuestion, after every child has
+   reported (an open dialog swallows a child's `hc send`): "Clean up batch
+   `<batch>`: N sessions, M worktrees (list)? Kept: <item: reason>." Options:
+   **Clean up all removable (Recommended)** / Keep some (name them) / Leave
+   everything.
+4. **Do it yourself** on yes: `hc kill` + `hc rm` each session, then
+   `agent-worktree.sh remove <name>` (or `git worktree remove <path>`) for each
+   clean worktree whose push `git ls-remote` confirms. Never remove a dirty
+   tree.
+5. **Prove it.** `hc ls --all --label group=<batch>` returns nothing (or only
+   the kept items), and `git worktree list` no longer shows the removed trees.
+   Put the result in the final report and mark the batch closed in
+   `roster.md`.
+
+Clean only what you started: the roster and your labels are the boundary;
+`hc ls` shows the owner's other work too.
+
+**At the start of every batch**, read the other `roster.md` files under
+`~/.local/state/hc-orchestrate/` that are not marked closed. Sessions from an
+earlier batch still listed as idle, done or finished are stale: offer the same
+close-out for them before launching anything new.
 
 ## Recover
 

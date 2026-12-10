@@ -70,3 +70,6 @@ is reviewed before anything else.
 After a lane's work is verified on the remote: `hc kill <item>`, `hc rm <item>`,
 remove its worktree and build directory. `hc ls --all --label group=<batch>`
 shows finished terminals still holding a record.
+
+When the last lane reports, run the batch close-out in SKILL.md → Finish: sweep,
+classify, ask the owner once, clean up, prove the label lists nothing.
