@@ -91,6 +91,8 @@ dependencies = [
 name = "claude-guard"
 version = "0.1.0"
 dependencies = [
+ "gates-config",
+ "nix 0.32.0",
  "regex",
  "serde_json",
  "sha2",

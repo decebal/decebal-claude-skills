@@ -99,6 +99,26 @@ fn the_target_guard_deny_names_the_fix_in_a_line() {
 }
 
 #[test]
+fn the_disk_guard_deny_and_warning_stay_short() {
+    let v = crate::disk_guard::Volume {
+        path: std::path::PathBuf::from("/Volumes/Extreme Pro"),
+        free: 17_900_000_000,
+        total: 999_000_000_000,
+    };
+    let limits = crate::disk_guard::Limits::default();
+    assert_under(
+        "disk-guard deny reason",
+        &crate::disk_guard::deny_reason(&v, &limits),
+        100,
+    );
+    assert_under(
+        "disk-guard warning",
+        &crate::disk_guard::warning(&v, &limits),
+        45,
+    );
+}
+
+#[test]
 fn a_clean_call_costs_nothing() {
     // The common case by a wide margin: no output, no tokens.
     assert!(bash_hygiene::violations("ls -la", None).is_empty());

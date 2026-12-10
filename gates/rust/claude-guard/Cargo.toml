@@ -33,6 +33,9 @@ serde_json = { workspace = true }
 # hash, and the bytes hashed are identical to what `shasum -a 256` produced, so
 # an existing ~/.claude/infra-guard-kosher.txt keeps working.
 sha2 = { workspace = true }
+gates-config = { workspace = true }
+# statvfs for disk-guard, signals and the uid for disk-watch.
+nix = { version = "0.32", default-features = false, features = ["fs", "signal", "user"] }
 
 [lints]
 workspace = true
