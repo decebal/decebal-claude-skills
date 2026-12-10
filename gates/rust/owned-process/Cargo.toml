@@ -8,10 +8,10 @@ description = "A child process with one owner for its whole life: a deadline tha
 
 [target.'cfg(unix)'.dependencies]
 nix = { version = "0.32", default-features = false, features = ["process", "signal"] }
-process-wrap = { version = "10", default-features = false, features = ["std", "process-group"] }
+process-wrap = { version = "11", default-features = false, features = ["std", "process-group"] }
 
 [target.'cfg(windows)'.dependencies]
-process-wrap = { version = "10", default-features = false, features = ["std", "job-object"] }
+process-wrap = { version = "11", default-features = false, features = ["std", "job-object"] }
 
 [lints]
 workspace = true
