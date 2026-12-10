@@ -13,6 +13,8 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 | `claude-guard comment-hygiene` | PostToolUse, Edit/Write | Feeds back the comment lines an edit added, to be justified or deleted |
 | `claude-guard target-guard` | PreToolUse, Bash | Denies a `CARGO_TARGET_DIR` or `--target-dir` inside an existing Cargo build directory, where `target-gc` can never expire it |
 | `claude-guard ask-gate` | Stop | Blocks a turn that ends on a question typed into the reply, and sends it back to be asked through AskUserQuestion with options and a recommendation |
+| `claude-guard disk-guard` | PreToolUse + PostToolUse, every tool | Warns under 5% free on any watched volume; under 2% denies every tool except AskUserQuestion and Read until the user answers |
+| `claude-guard disk-watch` | launchd, every 30 s | Under 1% free, pauses build and install processes with SIGSTOP; resumes them once space is back |
 | `claude-guard trust '<cmd>'` | — | Vet a wrapper chain, record the judgement as a content hash |
 
 ## Why a binary and not shell
@@ -57,11 +59,15 @@ same block; `skillsync hooks install` merges it in without touching other keys.
       { "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "claude-guard target-guard", "timeout": 5 }] },
       { "matcher": "Write|Edit|MultiEdit",
-        "hooks": [{ "type": "command", "command": "claude-guard prompt-number", "timeout": 5 }] }
+        "hooks": [{ "type": "command", "command": "claude-guard prompt-number", "timeout": 5 }] },
+      { "matcher": "*",
+        "hooks": [{ "type": "command", "command": "claude-guard disk-guard", "timeout": 5 }] }
     ],
     "PostToolUse": [
       { "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "claude-guard comment-hygiene", "timeout": 5 }] }
+        "hooks": [{ "type": "command", "command": "claude-guard comment-hygiene", "timeout": 5 }] },
+      { "matcher": "*",
+        "hooks": [{ "type": "command", "command": "claude-guard disk-guard", "timeout": 5 }] }
     ],
     "Stop": [
       { "hooks": [{ "type": "command", "command": "claude-guard ask-gate", "timeout": 5 }] }
@@ -94,6 +100,7 @@ error, unreadable payload or missing dependency allows the call.
 | `comment-hygiene` | never (PostToolUse) | never | none | Always allows; feedback is `additionalContext` only |
 | `ask-gate` | Stop, once per turn: a prose line ending in `?`, or handing over a decision ("want me to", "your call", "decisions for you"); code and `>` quotes skipped | none | none | `stop_hook_active` (second stop passes), no message, unreadable transcript |
 | `target-guard` | `CARGO_TARGET_DIR=<dir>`, `--target-dir <dir>` or `--target-dir=<dir>` where a proper ancestor of `<dir>` holds Cargo's `CACHEDIR.TAG` | none | none | No target dir named, a dir outside every build directory, unparseable payload |
+| `disk-guard` | Any tool but AskUserQuestion and Read while a watched volume is under `floor_pct` free and no "Continue anyway" override covers it | none | none | No `HOME`, unreadable volume, read-only volume, malformed config (defaults apply) |
 
 Every guard fails open; none fails closed. The table is a summary of the sources
 in `gates/rust/claude-guard/src`. Check the binary when in doubt:
@@ -335,6 +342,51 @@ and only if someone runs it. See `payload_size_tests.rs`.
 
 Current: `comment-hygiene` ~57 tok, `bash-hygiene` block ~31 tok, `infra-guard`
 deny ~25 tok, `prompt-number` deny ~45 tok.
+
+## disk-guard and disk-watch
+
+Agents fill disks: worktrees, `target/` and `node_modules` per worktree, and
+sparse disk images that never give space back to their host. On 2026-12-10 an
+external drive reached 96% used (41 GiB free of 931 GiB) with a 671 GiB image
+holding 120 GiB of data.
+
+Two layers, because a hook only fires when an agent calls a tool:
+
+| Free space on any watched volume | What happens |
+|---|---|
+| under `warn_pct` (5) | PostToolUse adds one line of context, at most once per ten minutes |
+| under `floor_pct` (2) | PreToolUse denies every tool except AskUserQuestion and Read. The reason tells the agent to ask: header "Disk floor", options "Free space first", "Continue anyway", "Stop this session" |
+| "Continue anyway" answered | PostToolUse on AskUserQuestion records an override half a point below the current level; the guard asks again past it |
+| under `pause_pct` (1) | `disk-watch` sends SIGSTOP to `pause_procs`, notifies, and SIGCONTs them once every volume is a point above `pause_pct` |
+
+Watched volumes: the boot disk (through `/System/Volumes/Data`, since `/` is
+the sealed read-only system volume) and every writable mount under `/Volumes`.
+A disk image mounted elsewhere reports its host's free space, so it is covered.
+
+Optional `~/.claude/disk-guard.toml`. Numbers are quoted, because the shared
+config reader takes strings only:
+
+```toml
+warn_pct = "5"
+floor_pct = "2"
+pause_pct = "1"
+pause_procs = ["cargo", "rustc", "clippy-driver", "sccache", "pnpm", "npm", "bun", "esbuild"]
+# volumes = ["/System/Volumes/Data", "/Volumes/Extreme Pro"]   # replaces discovery
+```
+
+State lives next to it: `disk-guard-override`, `disk-guard-warned`,
+`disk-guard-paused` (the PIDs `disk-watch` stopped), `disk-guard-watch.log`.
+
+`DISK_GUARD_CONFIG=<path>` points one session at another config, with its
+state beside that file. Raising the floor in the shared config blocks every
+session on the machine at once; to see the guard fire, start one session with
+`DISK_GUARD_CONFIG` naming a config whose `floor_pct` is above current free
+space.
+
+Load the watcher with `claude-guard disk-watch install`. It writes
+`~/Library/LaunchAgents/com.claude-guard.disk-watch.plist` and bootstraps it.
+launchd owns each tick, so nothing outlives it. `node` is not in the default
+pause list: Claude Code itself may run under it.
 
 ## Session hooks from other gates
 

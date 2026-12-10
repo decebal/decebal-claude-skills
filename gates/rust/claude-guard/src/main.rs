@@ -10,6 +10,8 @@
 //! claude-guard handoff-guard      # Stop (no command handed to the user to run)
 //! claude-guard ask-gate           # Stop (questions go through AskUserQuestion)
 //! claude-guard target-guard       # PreToolUse, Bash
+//! claude-guard disk-guard         # PreToolUse + PostToolUse, every tool
+//! claude-guard disk-watch         # launchd tick; `disk-watch install` loads it
 //! claude-guard trust '<command>'  # vet a wrapper chain, record the judgement
 //! ```
 //!
@@ -23,6 +25,7 @@
 mod ask_gate;
 mod bash_hygiene;
 mod comment_hygiene;
+mod disk_guard;
 mod handoff_guard;
 mod hook;
 mod infra;
@@ -45,6 +48,12 @@ fn main() -> ExitCode {
     if sub == "trust" {
         return trust::run(args.get(1).map(String::as_str).unwrap_or(""));
     }
+    if sub == "disk-watch" {
+        return match args.get(1).map(String::as_str) {
+            Some("install") => disk_guard::install(),
+            _ => disk_guard::watch(),
+        };
+    }
 
     let hookish = matches!(
         sub,
@@ -57,10 +66,11 @@ fn main() -> ExitCode {
             | "handoff-guard"
             | "target-guard"
             | "ask-gate"
+            | "disk-guard"
     );
     if !hookish {
         eprintln!(
-            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|ask-gate|trust>"
+            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|ask-gate|disk-guard|disk-watch|trust>"
         );
         return ExitCode::from(2);
     }
@@ -79,6 +89,7 @@ fn main() -> ExitCode {
         "handoff-guard" => handoff_guard::run(&payload),
         "target-guard" => target_guard::run(&payload),
         "ask-gate" => ask_gate::run(&payload),
+        "disk-guard" => disk_guard::run(&payload),
         _ => unreachable!("checked above"),
     }
 }
