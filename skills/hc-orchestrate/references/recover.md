@@ -19,6 +19,10 @@ Claude Code keeps one transcript per session in
   stopped and what it was waiting on.
 - Read `permissionMode` from the transcript lines: resume in the same mode.
 
+Start from `~/.local/state/hc-orchestrate/*/roster.md`: each batch lists its
+sessions with name, terminal id, role and worktree, and the briefs beside it
+are what a restarted session reads.
+
 ## 2. Map sessions to terminals
 
 `hc ls` lists live terminals with `name` and `where`. Conductors launched with

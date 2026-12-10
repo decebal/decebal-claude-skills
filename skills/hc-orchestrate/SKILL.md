@@ -1,55 +1,105 @@
 ---
 name: hc-orchestrate
-description: Run several Claude Code (or Codex) sessions at once through herdr-core (`hc`) and the Herdr window, and keep them recoverable. Use when a session starts its own sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: spawn agents in herdr, hc run claude, lanes, conductor, supervisor, orchestrate sessions, sub-sessions, child terminals, recover sessions, resume after crash, herdr tabs, hc send, hc wait.
+description: The default way to delegate. Runs work as 2 to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them and keeps them recoverable. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, herdr tabs, hc send, hc wait.
 ---
 
 # hc orchestration
 
+**One tool, four names.** `hc`, herdr-core, Herdr and the voice-transcribed
+"header" or "herder" are the same thing. Never ask the owner which one they
+mean. `herdr` (the old multiplexer) is not installed; every command is `hc`.
+
 `hc --skill` is the command manual. This skill is the operating model on top of
-it: who owns which terminal, how work is handed down, how results come back,
-and how the whole tree survives a crash.
+it: how many sessions to start, how to build their environment, who owns which
+terminal, how results come back, and how the tree survives a crash.
+
+## When this runs
+
+"Just work", "delegate", "work the ready beads", "take these PRs", "fan out"
+or any request to hand work to sub-sessions starts this procedure. Do not ask
+whether to use hc, and do not fall back to the Agent tool's in-process
+subagents for work that writes code: those cannot be watched, steered, attached
+to or recovered.
 
 ## Invariants
 
-1. **Every terminal has an owner that outlives it or hands it on.** A child
+1. **Never one-to-one.** Every delegation starts at least 2 sessions, and 4 by
+   default. One item is split by role (see Fan-out); it is never handed to a
+   single child.
+2. **Every terminal has an owner that outlives it or hands it on.** A child
    started without `--outlive-parent` dies with its parent; one started with it
-   must be named, labelled and cleaned up by someone. An unlabelled survivor is a
-   leak nobody counts.
-2. **A child's report is a claim.** Read the artifact it names (the remote ref,
+   must be named, labelled and cleaned up by someone. An unlabelled survivor is
+   a leak nobody counts.
+3. **A child's report is a claim.** Read the artifact it names (the remote ref,
    the file, the test output) before repeating it to the owner.
-3. **A permission prompt belongs to the owner.** Never `hc send --force` or
-   `hc keys` an answer into a child's permission dialog. Read the screen, ask the
-   owner, then press the key they chose. Answering a child's *question* dialog
-   with the owner's recorded decision is fine.
-4. **One compile on the machine at a time.** Children share CPU, disk and
-   package-manager locks. Every build runs under one lock (see
-   `references/contention.md`).
-5. **The task goes in the launch.** Put the first task in `hc run`, not in a
+4. **A permission prompt belongs to the owner.** Never `hc send --force` or
+   `hc keys` an answer into a child's permission dialog. Read the screen, ask
+   the owner, then press the key they chose. Answering a child's *question*
+   dialog with the owner's recorded decision is fine.
+5. **One compile on the machine at a time.** Children share CPU, disk and
+   package-manager locks. Every build runs under one lock
+   (`references/contention.md`).
+6. **The task goes in the launch.** Put the first task in `hc run`, not in a
    later `send`: a send to a booting agent can be dropped. Check
    `first_message.sent` before assuming it arrived.
-6. **One wait per tool call.** Your messages arrive only after the tool call
+7. **One wait per tool call.** Your messages arrive only after the tool call
    ends. A loop of waits hides every report until it finishes.
 
-## Pick the shape
+## Fan-out: how many sessions, doing what
 
-| Shape | Depth | Use when | Reference |
-|---|---|---|---|
-| **Lanes** | parent → children | N independent items (PRs, beads, files), each a worktree; the parent judges and merges | `references/lanes.md` |
-| **Flows** | supervisor → conductors → reviewers/builders | a few long multi-step flows (design, review rounds, build, ship) that each need their own conductor and survive the supervisor | `references/flows.md` |
+Count the work first, then pick the row. Live sessions stay at 4 or fewer; the
+rest queue and start as lanes finish.
 
-Default to lanes. Reach for flows only when a child must itself start children
-(review rounds, builders) and must keep running if the parent ends.
+| The work | Sessions | Roles |
+|---|---|---|
+| 4+ independent items (beads, PRs, files, packages) | 4 live, rest queued | one lane per item |
+| 2 or 3 independent items | items + 1, up to 4 | one lane per item, plus one read-only reviewer that reviews each lane's diff on its DONE |
+| 1 item that writes code | 3 or 4 | **builder** (owns the source files), **tester** (owns the test files, writes them from the spec, not from the builder's code), **reviewer** (read-only, reviews the builder's diff at each DONE), and **scout** when the item needs state read, a repro, or a map of the code first |
+| 1 item that is a question or a bug with no known cause | 2 to 4 | **investigators**, each on a different hypothesis, source or layer; each writes findings to a file |
+| A multi-step flow (design, review rounds, build, ship) | 1 conductor per flow, 2+ flows or 1 flow + its reviewers | `references/flows.md` |
 
-Every child, in either shape, follows `references/child.md`. Paste its contract
-into the brief, or tell the child to read this skill's `references/child.md`.
+- **Disjoint files are the contract.** Builder and tester never edit the same
+  file; reviewers and scouts edit nothing. When two roles would touch one file,
+  merge the roles instead of sharing the file.
+- **Compiling sessions count against the build cap**: at most `cores / 4` of
+  them (3 on 12 cores) may build at once, and all builds still go through the
+  lock. Read-only sessions do not count, which is why 4 is usually 3 builders
+  plus 1 reviewer.
+- **Prefer a template when one fits**: `hc templates` lists ready roles
+  (`pr-finish`, `pr-prove-it` in Longhand).
+
+## Build the environment
+
+Before the first launch, in this order. `references/environment.md` has the
+commands and the brief template.
+
+1. **Know your address.** `printenv HC_TERMINAL_ID`. Set: children report to
+   it and `hc wait --children` sees them. Empty: you are not in an hc terminal,
+   so launch with `--outlive-parent`, have children report into their batch
+   files, and watch with `hc events --label group=<batch>`.
+2. **Pick the batch name and directory.** `<batch>` is a short slug;
+   briefs and reports live in `~/.local/state/hc-orchestrate/<batch>/`, never
+   in `/tmp` (lost on a crash, and a recovered session cannot re-read them).
+3. **Give every writing session its own worktree**, made by the repo's own
+   tool when it has one (Longhand: `tooling/scripts/agent-worktree.sh create
+   <name>`, which seeds it and exits non-zero when unready). Otherwise
+   `git worktree add --detach` plus seeding. Proceed only when seeding
+   succeeded. Read-only roles run in the primary checkout or in the worktree
+   they review.
+4. **Write the briefs**: one batch brief (outcome, done-when, who owns which
+   files, gates and lock, report format, stop conditions) and one short file
+   per session naming its role, item and worktree.
+5. **Launch one, confirm it booted**, then launch the rest.
+6. **Tell the owner the roster** in one table: name, role, worktree, what it
+   owns. Then watch.
 
 ## Spawn
 
 ```sh
-# lane: dies with nothing, reports to you, grouped for listing and cleanup
-hc run --bg --outlive-parent --name <item> --label group=<batch> \
-  --cwd <worktree> claude --permission-mode <mode> \
-  "Read <brief-path> and do the item named <item>. Report with hc send $HC_TERMINAL_ID when done or stuck."
+# lane or role: survives your crash, reports to you, grouped by label
+hc run --bg --outlive-parent --name <name> --label group=<batch> \
+  --label role=<role> --cwd <worktree> claude --permission-mode <mode> \
+  "Read ~/.local/state/hc-orchestrate/<batch>/brief.md and ~/.local/state/hc-orchestrate/<batch>/<name>.md. You are <name>, role <role>. Report with hc send $HC_TERMINAL_ID when done or stuck."
 
 # conductor: detached from you, survives you, placed in its own Herdr tab
 hc run --bg --no-parent --outlive-parent --name <flow>-conductor \
@@ -57,40 +107,42 @@ hc run --bg --no-parent --outlive-parent --name <flow>-conductor \
   "Read <handoff-file> and follow it exactly. It is your task from the session that started this flow."
 ```
 
-- **Brief in a file, task in the launch line.** The file carries scope, owned
-  files, siblings' files, gates, the report format and the stop conditions; the
-  launch line names the file and the child's item.
-- **Name the scope exactly.** Which worktree, which files it owns, which its
-  siblings own, what it must not touch (other branches, `main`, the tracker).
+- **Brief in a file, task in the launch line.** The launch line names the files
+  and the child's name and role.
 - **Same permission mode as yours**, unless the owner chose otherwise.
-- **Check one boots before launching the rest** of a batch: `hc get <name>` shows
+- **Check one boots before launching the rest**: `hc get <name>` shows
   `first_message`; `hc read <name> --lines 0` shows the screen.
+
+Every child follows `references/child.md`; the batch brief points to it.
 
 ## Watch
 
-- Lanes: `hc wait --children any` (next child's news) or `--children all`; a
-  `timeout` return is a check-in, not a failure.
-- Flows: the conductors are not your children (`--no-parent`), so
-  `--children` does not see them. Watch by label under a Monitor:
-  `cos hc watch --label flow=<flow>` prints one line per transition to
-  blocked, error, done or finished and reconnects when the core restarts.
-  Without `cos`, `hc events --label flow=<flow>` streams every change of
-  those terminals; filter it yourself.
-- Spot-check with `hc read <t> --lines 0` (screen only). Never infer status from
-  screen text; `hc get <t>` has the status the program reported.
-- A child `blocked` needs a person: read its screen and ask the owner (invariant 3).
+- Lanes and roles: `hc wait --children any` (next child's news) or
+  `--children all`; a `timeout` return is a check-in, not a failure.
+- Flows: conductors are not your children (`--no-parent`), so `--children`
+  does not see them. Watch by label under a Monitor:
+  `cos hc watch --label flow=<flow>`. Without `cos`,
+  `hc events --label flow=<flow>` streams every change; filter it yourself.
+- Spot-check with `hc read <t> --lines 0`. Never infer status from screen text;
+  `hc get <t>` has the status the program reported.
+- A child `blocked` needs a person: read its screen and ask the owner
+  (invariant 4).
+- **Keep the pool full.** When a lane's DONE is verified and items remain
+  queued, start the next one in the freed slot before waiting again.
 
 ## Talk
 
-- **Prefix what you send** with who you are: `"From <name>: ..."`. Children see
-  `<hc from="t7 name">` on your messages; the prefix survives relays.
+- **Prefix what you send** with who you are: `"From <name>: ..."`.
+- **Route between roles yourself.** On a builder's DONE, send the reviewer
+  `"From <you>: REVIEW <builder> head <sha>"`; send the reviewer's findings
+  file to the builder. Siblings do not message each other.
 - **Relay owner decisions verbatim, dated**, with the question they answer:
   `"Owner decision (2026-12-06): round-2 nit -> record at Reflect."`
-- **Broadcast tokens** for shared state, one word the child can act on:
-  `DISK STOP` / `DISK OK`, `GATES GO <head>`, `LOCK FREE`.
+- **Broadcast tokens** for shared state: `DISK STOP` / `DISK OK`,
+  `GATES GO <head>`, `LOCK FREE`.
 - **Your own question dialog swallows incoming sends.** A child's report typed
   into your open AskUserQuestion answers it. Batch owner questions and ask them
-  when no child is mid-report, or ask the owner from a terminal no child reports to.
+  when no child is mid-report.
 
 ## Finish
 
@@ -102,12 +154,12 @@ directory after its push is verified on the remote, never before.
 
 A crash or restart leaves named terminals as bare shells and sessions
 unresumed. `references/recover.md` maps transcripts to terminals, resumes or
-restarts each, and re-briefs it.
+restarts each, and re-briefs it from `~/.local/state/hc-orchestrate/<batch>/`.
 
 ## With chief-of-staff
 
 `cos agents spawn` hires a sandboxed agent into a `cos-<id>` terminal and
 follows, nudges and judges it; use it for bounded work that needs no network,
-push or tracker writes. Use a plain `hc run` for an interactive conductor that
-does. `cos hc watch` and `cos lock run` are the watcher and the lock both
-shapes use.
+push or tracker writes. Use a plain `hc run` for an interactive session that
+does. `cos hc watch` and `cos lock run` are the watcher and the lock every
+shape uses.
