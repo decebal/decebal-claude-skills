@@ -67,7 +67,7 @@ A single item is split along whatever seams it has, picking from this menu:
 - **One review, at the end.** The reviewer checks the finished work against the
   done-when once, not each lane's DONE or each stage. Per-step review costs
   more and catches no more. Send its specific findings back to the owning
-  session and cap fix rounds at two.
+  session and limit the fix rounds.
 - **Disjoint files are the contract.** No two roles edit the same file; read-only
   roles edit nothing. When two roles would touch one file, merge them.
 - **Compiling sessions count against the build cap**: at most `cores / 4` of
