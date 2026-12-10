@@ -3,8 +3,17 @@
 Rule form, for inclusion in a project's agent instructions. Deep dive:
 [../docs/token-efficiency.md](../docs/token-efficiency.md).
 
-- **Large output stays out of context.** Filter a long command to errors and
-  warnings, or read the part of a file you need.
+- **Targeted searches first** — grep/glob with specific patterns instead of reading
+  whole files. Read only the relevant sections with `offset`/`limit`. If grep
+  misses, try glob for file patterns. A full file read is the last resort.
+- **No `sed`/`awk`/`cat`/`head`/`tail` for reading** — use the file-read tool with
+  `offset`/`limit`, never a shell text dump into context. Locate with `grep -n`,
+  never `grep -A/-B/-C`. For inline edits use the edit tool, not `sed -i`. If you
+  must pipe a large command's output, filter it to errors and warnings.
+- **Cache mentally** — don't re-read files you've already seen this session.
+  Reference line numbers from prior reads.
+- **Batch parallel calls** — read independent files in one message, not one per
+  message. Run grep and glob together.
 - **Scope strictly** — only what was asked. No added comments, docstrings, or
   refactors to code you didn't change. No speculative improvements. Fewer lines
   changed = fewer tokens on review.
