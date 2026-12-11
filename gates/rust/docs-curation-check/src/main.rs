@@ -14,7 +14,7 @@
 //! evidence        = ["docs/reports/*.html"]                  # temporary, capped
 //! evidence_max    = "10"
 //! assets          = ["docs/**/*.png", "docs/reports/assets/**"]
-//! max_files       = "300"                                   # assets excluded
+//! max_files       = "300"                                   # assets and evidence excluded
 //! dated_ok        = ["releases"]
 //! index           = "docs/README.md"
 //! index_max_lines = "150"
