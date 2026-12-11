@@ -44,8 +44,7 @@ saying "stop caveman" or "normal mode" does.
   context. Every delegation prompt ends with: `Return caveman: terse fragments,
   file:line, no prose.` Prefer the `cavecrew-*` agents where one fits.
 - **Enforced for subagents by a `SubagentStart` hook**, because `SessionStart`
-  never fires for them. It prints
-  `{"hookSpecificOutput":{"hookEventName":"SubagentStart","additionalContext":"CAVEMAN MODE ACTIVE (full). …"}}`.
+  never fires for them.
 - **Write normal only for artifacts a third party reads**: commit messages, PR
   bodies, files under `docs/`, code comments, user-facing product copy.
 - **Suspend for one message, then resume**: security warnings, confirming an

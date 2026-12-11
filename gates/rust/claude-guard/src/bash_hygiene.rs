@@ -1,7 +1,9 @@
-//! PreToolUse — one command per Bash call.
+//! PreToolUse — output capture and scratch paths in Bash calls.
 //!
-//! Blocks compound commands, command substitution and combined redirects, and
-//! rewrites the one form that is repairable without changing what runs.
+//! Blocks `| tee` and combined redirects, and rewrites the one form that is
+//! repairable without changing what runs. Compound commands and substitutions
+//! are allowed: infra-guard splits them and classifies every segment and every
+//! `$()` body, so a block here adds round trips and no safety.
 //!
 //! Quote-stripping is non-nested and ignores heredoc bodies and escaped quotes.
 //! Do not grow it into a parser: the failure mode of this approximation is a
@@ -13,10 +15,6 @@ use serde_json::Value;
 /// What a command violates, in the order the remediation is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Class {
-    /// Two commands where there should be one.
-    Split,
-    /// An inner command that should be its own call.
-    Inner,
     /// Output capture the harness already does better.
     Capture,
     /// A temp path outside the session's scratch directory.
@@ -64,30 +62,6 @@ pub fn violations(cmd: &str, scratch_dir: Option<&str>) -> Vec<Violation> {
     let mut v = Vec::new();
     let mut push = |label: &'static str, class: Class| v.push(Violation { label, class });
 
-    if s.contains("&&") {
-        push("'&&' chain", Class::Split);
-    }
-    if s.contains("||") {
-        push("'||' chain", Class::Split);
-    }
-    if s.contains(';') {
-        push("';' separator", Class::Split);
-    }
-    // A newline separates two commands exactly as `;` does, and the permission
-    // matcher treats it the same way. A heredoc body is one command's data, so
-    // a command carrying one is exempt.
-    if !s.contains("<<") && s.contains('\n') {
-        push("newline separator", Class::Split);
-    }
-    if s.contains("$(") {
-        push("$() substitution", Class::Inner);
-    }
-    if s.contains("<(") || s.contains(">(") {
-        push("<() process substitution", Class::Inner);
-    }
-    if s.contains('`') {
-        push("backtick substitution", Class::Inner);
-    }
     if s.contains("| tee") || s.contains("|tee") {
         push("'| tee' output capture", Class::Capture);
     }
@@ -165,14 +139,6 @@ pub fn remediation(v: &[Violation], scratch_dir: Option<&str>) -> String {
     let labels: Vec<&str> = v.iter().map(|x| x.label).collect();
     let mut out = format!("Blocked by bash-hygiene: {}\n", labels.join(" "));
     let has = |c: Class| v.iter().any(|x| x.class == c);
-    if has(Class::Split) {
-        out.push_str(
-            "Split into separate Bash calls, or use a tool flag (-C, --cwd, --manifest-path, -p).\n",
-        );
-    }
-    if has(Class::Inner) {
-        out.push_str("Run the inner command as its own Bash call and use its result.\n");
-    }
     if has(Class::Capture) {
         out.push_str("Use run_in_background:true — the harness keeps the full log.\n");
     }

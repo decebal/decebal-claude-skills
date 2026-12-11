@@ -55,31 +55,95 @@ fn the_line_count_is_capped() {
 
 #[test]
 fn collects_every_shape_of_added_text() {
-    let payload = json!({
-        "tool_input": {
-            "new_string": "// a",
-            "content": "// b",
-            "edits": [{"new_string": "// c"}, {"new_string": "// d"}]
-        }
+    let input = json!({
+        "new_string": "// a",
+        "content": "// b",
+        "edits": [{"new_string": "// c"}, {"new_string": "// d"}]
     });
-    let text = added_text(&payload);
-    assert_eq!(comment_lines(&text, slash()).len(), 4);
+    assert_eq!(comment_lines(&added_text(&input), slash()).len(), 4);
 }
 
 #[test]
-fn a_payload_with_no_added_text_yields_nothing() {
+fn an_input_with_no_added_text_yields_nothing() {
+    assert_eq!(added_text(&json!({"file_path": "a.ts"})), "");
+}
+
+fn transcript(entries: &[Value]) -> String {
+    entries
+        .iter()
+        .map(Value::to_string)
+        .collect::<Vec<_>>()
+        .join("\n")
+}
+
+fn prompt(text: &str) -> Value {
+    json!({"type": "user", "message": {"content": text}})
+}
+
+fn edit(path: &str, new_string: &str) -> Value {
+    json!({"type": "assistant", "message": {"content": [
+        {"type": "tool_use", "name": "Edit",
+         "input": {"file_path": path, "new_string": new_string}}
+    ]}})
+}
+
+fn tool_result() -> Value {
+    json!({"type": "user", "message": {"content": [
+        {"type": "tool_result", "content": "ok"}
+    ]}})
+}
+
+#[test]
+fn only_edits_since_the_last_prompt_count() {
+    let t = transcript(&[
+        prompt("first"),
+        edit("old.ts", "// earlier turn"),
+        tool_result(),
+        prompt("second"),
+        edit("a.ts", "// this turn"),
+        tool_result(),
+        edit("b.rs", "let x = 1;"),
+    ]);
+    let found = findings(&turn_edits(t.as_bytes()));
+    assert_eq!(found, vec![("a.ts".into(), vec!["// this turn".into()])]);
+}
+
+#[test]
+fn a_tool_result_does_not_reset_the_turn() {
+    let t = transcript(&[
+        prompt("go"),
+        edit("a.ts", "// one"),
+        tool_result(),
+        edit("a.ts", "// two"),
+    ]);
+    let found = findings(&turn_edits(t.as_bytes()));
     assert_eq!(
-        added_text(&json!({"tool_input": {"file_path": "a.ts"}})),
-        ""
+        found,
+        vec![("a.ts".into(), vec!["// one".into(), "// two".into()])]
     );
 }
 
 #[test]
-fn the_message_carries_the_count_the_path_and_the_lines() {
-    let out = context_for("src/a.ts", &["// one".into(), "// two".into()]);
-    assert!(out.contains("2 comment line(s) added to src/a.ts"));
-    assert!(out.contains("// one\n// two"));
-    // The tests themselves stay in CLAUDE.md: repeating them here would be
-    // re-billed on every later turn, because additionalContext persists.
+fn files_with_no_marker_set_are_skipped() {
+    let t = transcript(&[prompt("go"), edit("README.md", "// not code")]);
+    assert!(findings(&turn_edits(t.as_bytes())).is_empty());
+}
+
+#[test]
+fn the_cap_applies_across_files() {
+    let many = "// x\n".repeat(30);
+    let edits = vec![
+        ("a.ts".to_string(), many.clone()),
+        ("b.ts".to_string(), many),
+    ];
+    let total: usize = findings(&edits).iter().map(|(_, l)| l.len()).sum();
+    assert_eq!(total, MAX_LINES);
+}
+
+#[test]
+fn the_reason_carries_the_count_the_paths_and_the_lines() {
+    let out = reason(&[("src/a.ts".into(), vec!["// one".into(), "// two".into()])]);
+    assert!(out.contains("added 2 comment line(s)"));
+    assert!(out.contains("src/a.ts\n// one\n// two"));
     assert!(!out.contains("Would a reader"), "{out}");
 }
