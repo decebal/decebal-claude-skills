@@ -222,9 +222,10 @@ fn run_triage(opts: &TriageOpts, out: &Path) -> ExitCode {
         return fail(&e);
     }
     println!(
-        "{} ready, {} need review, {} blocked, {} drafts -> {}",
+        "{} ready, {} need review, {} need implementation, {} blocked, {} drafts -> {}",
         board.count(Bucket::Ready),
         board.count(Bucket::NeedsReview),
+        board.count(Bucket::NeedsImplementation),
         board.count(Bucket::Blocked),
         board.count(Bucket::Draft),
         out.display()

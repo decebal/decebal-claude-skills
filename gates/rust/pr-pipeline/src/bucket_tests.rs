@@ -2,7 +2,7 @@ use crate::board::entry;
 use crate::bucket::{Bucket, Mergeable, STACK_PROCEDURE};
 use crate::lane::Lane;
 use crate::marker::{Marker, Verdict};
-use crate::model::Pr;
+use crate::model::{Label, Pr, NEEDS_IMPLEMENTATION};
 use crate::test_support::{commit, pr, review, HEAD, OLD};
 
 fn reviewed(mut p: Pr, sha: &str, verdict: Verdict) -> Pr {
@@ -32,6 +32,66 @@ fn an_unreviewed_clean_pr_needs_review() {
 fn a_clean_review_at_the_current_head_is_ready() {
     let (b, _) = bucket_of(&reviewed(pr(1), HEAD, Verdict::Clean), Mergeable::Clean);
     assert_eq!(b, Bucket::Ready);
+}
+
+fn unbuilt(mut p: Pr) -> Pr {
+    p.labels.push(Label {
+        name: NEEDS_IMPLEMENTATION.to_owned(),
+    });
+    p
+}
+
+#[test]
+fn a_clean_reviewed_spec_waiting_for_its_implementation_is_not_ready() {
+    let (b, reasons) = bucket_of(
+        &unbuilt(reviewed(pr(1), HEAD, Verdict::Clean)),
+        Mergeable::Clean,
+    );
+    assert_eq!(b, Bucket::NeedsImplementation);
+    assert_eq!(
+        reasons,
+        ["needs implementation: merges only with the work it specifies"]
+    );
+}
+
+#[test]
+fn an_unreviewed_spec_waits_for_its_implementation_rather_than_a_review() {
+    let (b, reasons) = bucket_of(&unbuilt(pr(1)), Mergeable::Clean);
+    assert_eq!(b, Bucket::NeedsImplementation);
+    assert_eq!(reasons.len(), 1, "{reasons:?}");
+}
+
+#[test]
+fn a_spec_waiting_for_its_implementation_still_names_what_blocks_it() {
+    let conflict = Mergeable::Conflict {
+        files: vec!["docs/guides/a.md".to_owned()],
+    };
+    let (b, reasons) = bucket_of(&unbuilt(pr(1)), conflict);
+    assert_eq!(b, Bucket::NeedsImplementation);
+    assert_eq!(reasons[1], "conflicts with main in docs/guides/a.md");
+}
+
+#[test]
+fn a_draft_spec_stays_a_draft_and_says_it_needs_implementation() {
+    let mut p = unbuilt(pr(1));
+    p.is_draft = true;
+    let (b, reasons) = bucket_of(&p, Mergeable::Clean);
+    assert_eq!(b, Bucket::Draft);
+    assert!(
+        reasons
+            .iter()
+            .any(|r| r.starts_with("needs implementation")),
+        "{reasons:?}"
+    );
+}
+
+#[test]
+fn another_label_changes_nothing() {
+    let mut p = reviewed(pr(1), HEAD, Verdict::Clean);
+    p.labels.push(Label {
+        name: "documentation".to_owned(),
+    });
+    assert_eq!(bucket_of(&p, Mergeable::Clean).0, Bucket::Ready);
 }
 
 #[test]

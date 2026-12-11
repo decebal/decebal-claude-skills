@@ -30,6 +30,18 @@ pub struct Pr {
     pub commits: Vec<Commit>,
     #[serde(default)]
     pub reviews: Vec<Review>,
+    #[serde(default)]
+    pub labels: Vec<Label>,
+}
+
+/// The label that marks a PR specifying behaviour that does not exist yet: it
+/// merges only together with its implementation.
+pub const NEEDS_IMPLEMENTATION: &str = "needs-implementation";
+
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Label {
+    #[serde(default)]
+    pub name: String,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -102,6 +114,10 @@ impl Pr {
             *counts.entry(key.to_owned()).or_insert(0) += 1;
         }
         counts
+    }
+
+    pub fn needs_implementation(&self) -> bool {
+        self.labels.iter().any(|l| l.name == NEEDS_IMPLEMENTATION)
     }
 
     pub fn unchecked_items(&self) -> usize {

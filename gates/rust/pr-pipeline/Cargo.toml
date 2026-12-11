@@ -1,5 +1,5 @@
-# pr-pipeline — buckets every open pull request as ready, needs-review or
-# blocked from facts it computes itself: merge-tree against fresh trunk, commits
+# pr-pipeline — buckets every open pull request as ready, needs-review,
+# needs-implementation or blocked from facts it computes itself: merge-tree against fresh trunk, commits
 # per author, and the SHA-stamped markers pipeline reviews leave on GitHub.
 [package]
 name = "pr-pipeline"

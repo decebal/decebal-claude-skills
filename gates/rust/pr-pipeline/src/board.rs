@@ -54,6 +54,7 @@ pub fn entry(pr: &Pr, trunk: &str, mergeable: Mergeable) -> Entry {
     let commits_per_author = pr.commits_per_author();
     let (pr_bucket, reasons) = bucket(&Facts {
         draft: pr.is_draft,
+        needs_implementation: pr.needs_implementation(),
         unchecked: pr.unchecked_items(),
         lane: pr_lane,
         base: &pr.base_ref_name,
