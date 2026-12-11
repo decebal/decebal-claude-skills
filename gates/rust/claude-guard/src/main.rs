@@ -12,6 +12,7 @@
 //! claude-guard target-guard       # PreToolUse, Bash
 //! claude-guard disk-guard         # PreToolUse + PostToolUse, every tool
 //! claude-guard disk-watch         # launchd tick; `disk-watch install` loads it
+//! claude-guard release-guard      # PreToolUse, Bash (waits while a release gate runs)
 //! claude-guard trust '<command>'  # vet a wrapper chain, record the judgement
 //! ```
 //!
@@ -31,6 +32,7 @@ mod hook;
 mod infra;
 mod pr_guard;
 mod prompt_number;
+mod release_guard;
 mod stack_guard;
 mod target_guard;
 mod trust;
@@ -67,10 +69,11 @@ fn main() -> ExitCode {
             | "target-guard"
             | "ask-gate"
             | "disk-guard"
+            | "release-guard"
     );
     if !hookish {
         eprintln!(
-            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|ask-gate|disk-guard|disk-watch|trust>"
+            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|ask-gate|disk-guard|release-guard|disk-watch|trust>"
         );
         return ExitCode::from(2);
     }
@@ -90,6 +93,7 @@ fn main() -> ExitCode {
         "target-guard" => target_guard::run(&payload),
         "ask-gate" => ask_gate::run(&payload),
         "disk-guard" => disk_guard::run(&payload),
+        "release-guard" => release_guard::run(&payload),
         _ => unreachable!("checked above"),
     }
 }
