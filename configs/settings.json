@@ -42,7 +42,8 @@
       {
         "matcher": "Bash",
         "hooks": [
-          { "type": "command", "command": "claude-guard target-guard", "timeout": 5 }
+          { "type": "command", "command": "claude-guard target-guard", "timeout": 5 },
+          { "type": "command", "command": "claude-guard release-guard", "timeout": 5 }
         ]
       },
       {

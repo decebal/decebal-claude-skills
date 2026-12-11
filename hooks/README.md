@@ -12,6 +12,7 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 | `claude-guard prompt-number` | PreToolUse, Write/Edit | Denies creating `.prompts/NNN-*.md` when the number was never allocated |
 | `claude-guard comment-hygiene` | Stop, opt-in (not in `configs/settings.json`) | Once per turn, feeds back the comment lines that turn's edits added, to be justified or deleted |
 | `claude-guard target-guard` | PreToolUse, Bash | Denies a `CARGO_TARGET_DIR` or `--target-dir` inside an existing Cargo build directory, where `target-gc` can never expire it |
+| `claude-guard release-guard` | PreToolUse, Bash | While a release gate run holds `~/.local/state/release-freeze.json`, denies new builds, test runs, `task` and `git push`; running builds finish |
 | `claude-guard ask-gate` | Stop | Blocks a turn that ends on a question typed into the reply, and sends it back to be asked through AskUserQuestion with options and a recommendation |
 | `claude-guard disk-guard` | PreToolUse + PostToolUse, every tool | Warns under 5% free on any watched volume; under 2% denies every tool except AskUserQuestion and Read until the user answers |
 | `claude-guard disk-watch` | launchd, every 30 s | Under 1% free, pauses build and install processes with SIGSTOP; resumes them once space is back |
@@ -58,6 +59,8 @@ same block; `skillsync hooks install` merges it in without touching other keys.
         "hooks": [{ "type": "command", "command": "claude-guard stack-guard", "timeout": 10 }] },
       { "matcher": "Bash",
         "hooks": [{ "type": "command", "command": "claude-guard target-guard", "timeout": 5 }] },
+      { "matcher": "Bash",
+        "hooks": [{ "type": "command", "command": "claude-guard release-guard", "timeout": 5 }] },
       { "matcher": "Write|Edit|MultiEdit",
         "hooks": [{ "type": "command", "command": "claude-guard prompt-number", "timeout": 5 }] },
       { "matcher": "*",
@@ -98,6 +101,7 @@ error, unreadable payload or missing dependency allows the call.
 | `comment-hygiene` | Stop, once per turn, when the turn's Edit/Write/MultiEdit calls added non-doc comment lines | never | none | Any event but Stop, `stop_hook_active`, unreadable transcript |
 | `ask-gate` | Stop, once per turn: a prose line ending in `?`, or handing over a decision ("want me to", "your call", "decisions for you"); code and `>` quotes skipped | none | none | `stop_hook_active` (second stop passes), no message, unreadable transcript |
 | `target-guard` | `CARGO_TARGET_DIR=<dir>`, `--target-dir <dir>` or `--target-dir=<dir>` where a proper ancestor of `<dir>` holds Cargo's `CACHEDIR.TAG` | none | none | No target dir named, a dir outside every build directory, unparseable payload |
+| `release-guard` | `cargo` build, test, check, clippy, nextest, run, install, bench or doc; `bun` run, test, build, x, install or add;, `bunx`, `npm`, `npx`, `pnpm`, `yarn`, `task`, `vitest`, `playwright`, `tauri`, `git push` (through `env`, `rtk`, `timeout` and env assignments) while the freeze file names an expiry in the future | none | none | No freeze file, unreadable or expired file, any other command |
 | `disk-guard` | Any tool but AskUserQuestion and Read while a watched volume is under `floor_pct` free and no "Continue anyway" override covers it | none | none | No `HOME`, unreadable volume, read-only volume, malformed config (defaults apply) |
 
 Every guard fails open; none fails closed. The table is a summary of the sources
