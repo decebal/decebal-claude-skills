@@ -17,7 +17,7 @@ pub struct Spec {
     /// changelog, an index. Globs.
     pub allow: Vec<String>,
     /// Temporary evidence reports allowed outside the living folders, capped
-    /// by `evidence_max`. Globs.
+    /// by `evidence_max` and not counted toward `max_files`. Globs.
     pub evidence: Vec<String>,
     pub evidence_max: Option<usize>,
     /// Files that do not count toward `max_files` (images, captures). Globs.
@@ -139,10 +139,11 @@ pub fn check(
     for path in tracked.iter().filter(|p| spec.in_root(p)) {
         let living = spec.living_folder(path);
         let asset = glob::any(&spec.assets, path);
-        if !asset {
+        let evidence_report = living.is_none() && glob::any(&spec.evidence, path);
+        if !asset && !evidence_report {
             report.counted += 1;
         }
-        if living.is_none() && glob::any(&spec.evidence, path) {
+        if evidence_report {
             evidence += 1;
         } else if living.is_none() && !glob::any(&spec.allow, path) && !asset {
             report.violations.push(Finding {

@@ -255,7 +255,8 @@ grace_ms      = "1500"
 # docs/ holds current truth, edited in place. Plans, designs, review rounds and
 # retros live in the pull request; a retired doc leaves the tree and git keeps
 # it. `allow` names check inputs that must stay where a tool reads them.
-# `max_files` is a measured baseline: raise it only by retiring a doc.
+# `max_files` is a measured baseline: raise it only by retiring a doc. Evidence
+# reports count only toward `evidence_max`.
 
 [docs_curation]
 root            = "docs"

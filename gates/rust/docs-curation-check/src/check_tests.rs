@@ -54,6 +54,15 @@ fn a_dated_name_fails_in_a_living_folder_and_passes_where_dates_are_allowed() {
 }
 
 #[test]
+fn the_file_ceiling_leaves_evidence_reports_to_their_own_cap() {
+    let extra = "max_files = \"1\"\nevidence = [\"docs/reports/*.html\"]\nevidence_max = \"10\"";
+    let tracked = paths(&["docs/guides/A.md", "docs/reports/a.html"]);
+    let report = check(&spec(extra), &tracked, |_| Some(String::new()), None);
+    assert_eq!(report.counted, 1);
+    assert!(report.violations.is_empty(), "{:?}", rules(&report));
+}
+
+#[test]
 fn the_file_ceiling_counts_everything_but_assets() {
     let tracked = paths(&["docs/guides/A.md", "docs/guides/B.md", "docs/guides/c.png"]);
     let report = check(
