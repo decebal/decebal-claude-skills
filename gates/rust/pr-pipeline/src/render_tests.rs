@@ -19,7 +19,7 @@ fn the_page_escapes_titles_and_reports_counts_per_bucket() {
     let html = render(&board);
     assert!(!html.contains("<script>"));
     assert!(html.contains("&lt;script&gt;alert(&#39;x&#39;)&lt;/script&gt;"));
-    assert!(html.contains("0 ready, 1 need review, 1 blocked, 0 drafts"));
+    assert!(html.contains("0 ready, 1 need review, 0 need implementation, 1 blocked, 0 drafts"));
     assert!(html.contains("<code>cfd291b16</code>"));
     assert!(html.contains("conflicts with main"));
 }

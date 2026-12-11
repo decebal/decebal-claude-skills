@@ -76,8 +76,12 @@ fn triage_buckets_real_branches_and_render_writes_the_page() {
         "<!-- pr-pipeline sha={} lane=code verdict=clean -->",
         r.clean
     );
+    let spec = pr_json(6, &r.clean, false, &marker).replace(
+        r#""reviews":"#,
+        r#""labels":[{"name":"needs-implementation"}],"reviews":"#,
+    );
     let payload = format!(
-        "[{},{},{},{},{}]",
+        "[{},{},{},{},{},{spec}]",
         pr_json(1, &r.clean, false, ""),
         pr_json(2, &r.conflict, false, ""),
         pr_json(3, &r.clean, true, ""),
@@ -108,7 +112,7 @@ fn triage_buckets_real_branches_and_render_writes_the_page() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(String::from_utf8_lossy(&out.stdout)
-        .starts_with("1 ready, 1 need review, 2 blocked, 1 drafts"));
+        .starts_with("1 ready, 1 need review, 1 need implementation, 2 blocked, 1 drafts"));
 
     let board: Value = serde_json::from_slice(&fs::read(&board_path).unwrap()).unwrap();
     assert_eq!(board["trunk_sha"], r.main.as_str());
@@ -120,6 +124,11 @@ fn triage_buckets_real_branches_and_render_writes_the_page() {
         bucket_of(&board, 5),
         "blocked",
         "commits come from gh pr view"
+    );
+    assert_eq!(
+        bucket_of(&board, 6),
+        "needs-implementation",
+        "a reviewed-clean spec waits for its implementation"
     );
 
     let out = pipeline(
@@ -137,9 +146,9 @@ fn triage_buckets_real_branches_and_render_writes_the_page() {
         "{}",
         String::from_utf8_lossy(&out.stderr)
     );
-    assert!(fs::read_to_string(&html_path)
-        .unwrap()
-        .contains("conflicts with main in a.txt"));
+    let html = fs::read_to_string(&html_path).unwrap();
+    assert!(html.contains("conflicts with main in a.txt"));
+    assert!(html.contains("<section class=\"needs-implementation\"><h2>Needs implementation"));
 }
 
 #[test]

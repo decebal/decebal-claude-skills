@@ -5,9 +5,10 @@ use std::fmt::Write;
 use crate::board::{Board, Entry};
 use crate::bucket::{short, Bucket};
 
-const SECTIONS: [(Bucket, &str); 4] = [
+const SECTIONS: [(Bucket, &str); 5] = [
     (Bucket::Ready, "Ready to merge"),
     (Bucket::NeedsReview, "Needs review"),
+    (Bucket::NeedsImplementation, "Needs implementation"),
     (Bucket::Blocked, "Blocked"),
     (Bucket::Draft, "Drafts"),
 ];
@@ -19,7 +20,7 @@ body{background:var(--bg);color:var(--fg);font:15px/1.5 system-ui,sans-serif;mar
 h1{font-size:22px;margin:0 0 4px}.meta{color:var(--muted);margin:0 0 24px}
 h2{font-size:17px;margin:28px 0 8px;display:flex;gap:8px;align-items:baseline}
 h2 .n{color:var(--muted);font-weight:400}
-.ready h2{color:var(--ready)}.needs-review h2{color:var(--review)}.blocked h2{color:var(--blocked)}.draft h2{color:var(--draft)}
+.ready h2{color:var(--ready)}.needs-review h2,.needs-implementation h2{color:var(--review)}.blocked h2{color:var(--blocked)}.draft h2{color:var(--draft)}
 .pr{border-top:1px solid var(--line);padding:10px 0}
 .pr a{color:inherit;font-weight:600;text-decoration:none}.pr a:hover{text-decoration:underline}
 .sub{color:var(--muted);font-size:13px}ul{margin:4px 0 0;padding-left:20px}code{font-size:13px}
@@ -33,12 +34,13 @@ pub fn render(board: &Board) -> String {
          <meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">\
          <title>PR board</title><style>{STYLE}</style></head><body>\
          <h1>PR board: {}</h1><p class=\"meta\">Against <code>{}</code> at <code>{}</code>. \
-         {} ready, {} need review, {} blocked, {} drafts.</p>",
+         {} ready, {} need review, {} need implementation, {} blocked, {} drafts.</p>",
         esc(&board.repo),
         esc(&board.trunk),
         esc(short(&board.trunk_sha)),
         board.count(Bucket::Ready),
         board.count(Bucket::NeedsReview),
+        board.count(Bucket::NeedsImplementation),
         board.count(Bucket::Blocked),
         board.count(Bucket::Draft),
     );
@@ -51,6 +53,7 @@ pub fn render(board: &Board) -> String {
         let class = match bucket {
             Bucket::Ready => "ready",
             Bucket::NeedsReview => "needs-review",
+            Bucket::NeedsImplementation => "needs-implementation",
             Bucket::Blocked => "blocked",
             Bucket::Draft => "draft",
         };

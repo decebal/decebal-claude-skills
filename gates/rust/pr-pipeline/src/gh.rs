@@ -12,7 +12,7 @@ use crate::run::run;
 /// No `commits`: nested under a 100-PR list, commits and their authors exceed
 /// GitHub's 500,000-node GraphQL limit. [`commits`] reads them per PR.
 pub const FIELDS: &str =
-    "number,title,url,author,isDraft,body,baseRefName,headRefOid,changedFiles,files,reviews";
+    "number,title,url,author,isDraft,body,baseRefName,headRefOid,changedFiles,files,reviews,labels";
 
 pub fn list(repo: &str, limit: u32, deadline: Duration) -> Result<Vec<Pr>, String> {
     let limit = limit.to_string();
