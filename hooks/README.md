@@ -8,9 +8,9 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 | `claude-guard pr-guard` | PreToolUse, Bash | Asks the user before `gh pr create` / `gh pr new` and branch creation while a PR this session created is open in that repo. Fails open |
 | `claude-guard stack-guard` | PreToolUse, Bash | Stacked PRs open as drafts, land bottom-up, keep one commit per author per layer, and are never pushed carrying a parent's stale commits. Fails open |
 | `claude-guard infra-guard` | PreToolUse, Bash | Denies or prompts on high-blast-radius commands, by blast radius rather than apparent simplicity |
-| `claude-guard bash-hygiene` | PreToolUse, Bash | Blocks compound commands, substitution and combined redirects. Rewrites a repairable `2>&1` instead of blocking it |
+| `claude-guard bash-hygiene` | PreToolUse, Bash | Blocks `\| tee` and combined redirects. Rewrites a repairable `2>&1` instead of blocking it. Chains and substitutions pass: `infra-guard` classifies every segment |
 | `claude-guard prompt-number` | PreToolUse, Write/Edit | Denies creating `.prompts/NNN-*.md` when the number was never allocated |
-| `claude-guard comment-hygiene` | PostToolUse, Edit/Write | Feeds back the comment lines an edit added, to be justified or deleted |
+| `claude-guard comment-hygiene` | Stop, opt-in (not in `configs/settings.json`) | Once per turn, feeds back the comment lines that turn's edits added, to be justified or deleted |
 | `claude-guard target-guard` | PreToolUse, Bash | Denies a `CARGO_TARGET_DIR` or `--target-dir` inside an existing Cargo build directory, where `target-gc` can never expire it |
 | `claude-guard ask-gate` | Stop | Blocks a turn that ends on a question typed into the reply, and sends it back to be asked through AskUserQuestion with options and a recommendation |
 | `claude-guard disk-guard` | PreToolUse + PostToolUse, every tool | Warns under 5% free on any watched volume; under 2% denies every tool except AskUserQuestion and Read until the user answers |
@@ -64,8 +64,6 @@ same block; `skillsync hooks install` merges it in without touching other keys.
         "hooks": [{ "type": "command", "command": "claude-guard disk-guard", "timeout": 5 }] }
     ],
     "PostToolUse": [
-      { "matcher": "Edit|Write|MultiEdit",
-        "hooks": [{ "type": "command", "command": "claude-guard comment-hygiene", "timeout": 5 }] },
       { "matcher": "*",
         "hooks": [{ "type": "command", "command": "claude-guard disk-guard", "timeout": 5 }] }
     ],
@@ -93,11 +91,11 @@ error, unreadable payload or missing dependency allows the call.
 | Guard | Deny (blocked) | Ask (user prompted) | Rewrite | Fails open |
 |---|---|---|---|---|
 | `infra-guard` | Live-service mutation, IAM, `terraform apply`/`destroy`, storage and artefact deletion, namespace or PVC delete, publish, force-push to a protected branch, a wrapper chain that runs one of these | Other `kubectl`/`helm` writes, `pkill`, `sudo`, `rm -rf` on root/home/`..`, any mutation touching a prod token, `--all`/`-A` mutations, a chain touching infra with no clean match | none | Deep wrapper layer only; literal layer always runs. `INFRA_GUARD_OFF=1` turns a deny into an ask |
-| `bash-hygiene` | Compound commands (`&&`, `\|\|`, `;`, newlines), `$()`, backticks, `\| tee`, `&>`, piped or file-redirected `2>&1` | none | A trailing `2>&1` that is the sole redirect is removed | Unparseable payload allows |
+| `bash-hygiene` | `\| tee`, `&>`, piped or file-redirected `2>&1`; `/tmp` paths when `CLAUDE_SCRATCH_DIR` is set | none | A trailing `2>&1` that is the sole redirect is removed | Unparseable payload allows |
 | `pr-guard` | none | `gh pr create` / `gh pr new`, and branch creation, while a PR this session created is still open in that repo | none | No transcript, unreadable transcript, no GitHub remote, `gh` failing, 8 s deadline |
 | `stack-guard` | Stacked `gh pr create` without `--draft`, without an open parent, or not containing the parent's head; `gh pr ready`/`gh pr merge` on a PR not based on the default branch, or on a stack root with more than one commit by an author; with a gate context set, `gh pr merge` without `--match-head-commit <head>` or with that status not `success`; `git push` carrying commits already on the default branch, a merged parent's old head, or missing a moved parent's head; a second own commit on a stacked layer | none | none | No GitHub remote, `gh` failing, an object not in the local store, 8 s deadline |
 | `prompt-number` | `Write`/`Edit`/`MultiEdit` that would create `.prompts/NNN-*.md` with no `.prompts/.numbers/NNN` claim | none | none | File exists, no `.numbers/` store, archive moves, nested stage files, paths outside `.prompts/` |
-| `comment-hygiene` | never (PostToolUse) | never | none | Always allows; feedback is `additionalContext` only |
+| `comment-hygiene` | Stop, once per turn, when the turn's Edit/Write/MultiEdit calls added non-doc comment lines | never | none | Any event but Stop, `stop_hook_active`, unreadable transcript |
 | `ask-gate` | Stop, once per turn: a prose line ending in `?`, or handing over a decision ("want me to", "your call", "decisions for you"); code and `>` quotes skipped | none | none | `stop_hook_active` (second stop passes), no message, unreadable transcript |
 | `target-guard` | `CARGO_TARGET_DIR=<dir>`, `--target-dir <dir>` or `--target-dir=<dir>` where a proper ancestor of `<dir>` holds Cargo's `CACHEDIR.TAG` | none | none | No target dir named, a dir outside every build directory, unparseable payload |
 | `disk-guard` | Any tool but AskUserQuestion and Read while a watched volume is under `floor_pct` free and no "Continue anyway" override covers it | none | none | No `HOME`, unreadable volume, read-only volume, malformed config (defaults apply) |

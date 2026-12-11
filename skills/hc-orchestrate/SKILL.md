@@ -1,6 +1,6 @@
 ---
 name: hc-orchestrate
-description: The default way to delegate. Runs work as 2 to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them, keeps them recoverable, and closes every batch by asking the owner to clean up the sessions and worktrees it started. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, stale sessions, clean up sessions, herdr tabs, hc send, hc wait.
+description: The default way to delegate work that writes code. Runs it as up to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them, keeps them recoverable, and closes every batch by asking the owner to clean up the sessions and worktrees it started. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, stale sessions, clean up sessions, herdr tabs, hc send, hc wait.
 ---
 
 # hc orchestration
@@ -17,15 +17,18 @@ terminal, how results come back, and how the tree survives a crash.
 
 "Just work", "delegate", "work the ready beads", "take these PRs", "fan out"
 or any request to hand work to sub-sessions starts this procedure. Do not ask
-whether to use hc, and do not fall back to the Agent tool's in-process
-subagents for work that writes code: those cannot be watched, steered, attached
-to or recovered.
+whether to use hc. Delegated work that writes code goes to hc sessions, not the
+Agent tool's in-process subagents: those cannot be watched, steered, attached
+to or recovered. Work small enough for one session
+(`rules/agent-parallelism.md`, "When delegation is worthwhile") is done in this
+session, not delegated.
 
 ## Invariants
 
-1. **Never one-to-one.** Every delegation starts at least 2 sessions, and 4 by
-   default (owner policy). One item is split by context (see Fan-out); it is
-   never handed to a single child.
+1. **Size the batch by the work.** Start as many sessions as the work has
+   disjoint pieces, up to 4. A single item gets more than one session only when
+   its parts need separate context (see Fan-out); one child for one item is
+   fine when the item has no such seams.
 2. **Every terminal has an owner that outlives it or hands it on.** A child
    started without `--outlive-parent` dies with its parent; one started with it
    must be named, labelled and cleaned up by someone. An unlabelled survivor is
@@ -72,8 +75,7 @@ A single item is split along whatever seams it has, picking from this menu:
   roles edit nothing. When two roles would touch one file, merge them.
 - **Compiling sessions count against the build cap**: at most `cores / 4` of
   them (3 on 12 cores) may build at once, and all builds still go through the
-  lock. Read-only sessions do not count, which is why 4 is usually 3 builders
-  plus 1 reviewer.
+  lock. Read-only sessions do not count.
 - **Prefer a template when one fits**: `hc templates` lists ready roles
   (`pr-finish`, `pr-prove-it` in Longhand).
 

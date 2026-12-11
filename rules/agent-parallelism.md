@@ -1,96 +1,65 @@
 # Agent parallelism
 
-How to split work across concurrent agent sessions without paying more in merge
-and contention than you win in latency.
+When splitting work across concurrent agents pays, and how to do it without
+paying more in merge and contention than it wins. Measurements:
+`~/.claude/rules-reference/agent-parallelism-measurements.md`.
 
-## Parallelize by FILE COUNT, not by concept
+## When delegation is worthwhile
 
-**The cost of an agent run is sequential model round-trips, not compute.** Estimate in **files touched**, and shape the work around that.
+An agent run costs sequential model round-trips, so size work in files touched.
 
-**Detail:** `~/.claude/rules-reference/agent-parallelism-measurements.md` — file-count split calculations from a real five-slice feature.
+- Under ~40 files, or one coherent change: do it in one session. Splitting
+  costs more in merge than it saves.
+- Over ~40 files: split by disjoint file sets (package, directory, layer), one
+  worktree each. Two agents editing one file trade latency for a conflict the
+  orchestrator resolves.
+- Independent work, or a side task that should not block the user: delegate it
+  so the user's next request never queues behind a running agent.
+- A read-only lookup across many files: a subagent keeps the file dumps out of
+  the main context.
+- Split by the context each part needs, not by fixed roles. A tester, scout or
+  final reviewer is worth a session only when that part needs its own context.
+- A mechanical transform with no per-site judgement is a script, not an agent.
 
-- **< ~40 files → one agent.** Splitting costs more in merge than it saves in
-  latency.
-- **> ~40 files → split by DISJOINT FILE SETS** (package, directory, layer), run
-  concurrently, one worktree each. **Never split by "concept"** — two agents
-  editing the same file trade latency for conflict resolution, and that lands on
-  the orchestrator.
-- **A 200+ file mechanical sweep is 4+ agents**, one per package. One agent on 230
-  files is ~40 min of pure edit latency before a single test runs. The same work
-  as 3 concurrent agents ran in roughly one slice's time.
+## Mechanics
 
-### Mechanics that work
+- One detached worktree per agent (`git worktree add --detach <path> <tip>`)
+  with its own dependency install and build dir.
+- Each agent ends with one commit on its detached HEAD; the orchestrator
+  cherry-picks and resolves conflicts once.
+- Tell each agent which files it owns and which its siblings own, and ask for
+  every file it touched outside its lane.
+- Re-run the full gates on the combined tree: separately green slices can be red
+  together.
+- Hold a PR's merge until every slice running against its branch is in, or the
+  branch dies under them.
+- Decide verification depth (screenshots, both themes, built artifact) before
+  starting and state the trade; it is about a third of each run.
 
-- One **detached** worktree per agent (`git worktree add --detach <path> <tip>`)
-  with its own dependency install — separate module dir and separate build dir, so
-  no build-lock contention and no branch created.
-- Each agent ends with **one commit on its detached HEAD** — no branch, no push.
-  The orchestrator cherry-picks the SHAs and resolves conflicts once.
-- Tell every agent **explicitly which files it owns and which its siblings own**.
-  Ownership is the contract; it is what makes the merge survivable. Ask each to
-  report every file it touched outside its lane — that list is the conflict
-  watch-list.
-- **Re-run the full gates on the COMBINED tree.** Three separately-green slices can
-  still be red together (a font-metric change and a colour change landing on the
-  same cards).
-- **A purely mechanical transform with no judgement is a script, not an agent.**
-  Use an agent when each site needs classifying (is this literal a bug, a
-  deliberate palette, or a stale fallback?).
-- **Never queue a user's request behind a running agent.** A two-minute git
-  operation made to wait 35 minutes on an unrelated agent is the orchestrator's
-  error, not the agent's. Agent runs are background work; the user is not.
-- **A long agent run can outlive its own branch.** If a PR merges while follow-up
-  slices are still running, the branch dies underneath them and the pre-push guard
-  blocks the push. For multi-slice work, either hold the merge until every slice is
-  in, or give each slice-group its own PR.
-- **Decide verification depth up front and state the trade.** The screenshot /
-  both-theme / built-artifact tail is roughly a third of each run. It catches
-  defects that stay invisible until a user toggles — and it is separable. Offer the
-  choice before starting, not after the complaint.
+## Builds do not parallelize
 
-## Compute-bound work is the OPPOSITE of this
+Do not start two builds of your own at once, and an orchestrator does not let
+its children build concurrently past `cores / 4`. A worktree removes the lock
+contention, not the CPU contention; load 136 on 12 cores failed every gate at
+once. Other sessions' builds do not block yours: on a shared machine the
+compiler count rarely reaches zero, so run your scoped tests under the 5-minute
+cap. When a gate times out, count compilers first (`pgrep -x rustc | wc -l`;
+processes, never grep matches) before blaming the diff. Package-manager caches are one machine-wide lock;
+`lsof <cache-lock-path>` names the holder. Never build in the tree you are about
+to push from.
 
-Latency-bound agent work parallelizes. Compiles do not.
+## Seed a new worktree before an agent runs in it
 
-**One build on the machine at a time**, across worktrees too, and including a
-workflow compiling while a push runs its gates: wait for the other to finish. A
-worktree removes the lock contention, not the CPU contention, so two concurrent
-builds are slower in wall clock and fail gates.
+A fresh worktree lacks everything gitignored (dependency installs, fetched
+binaries, prebuilt `dist/`, a warm build dir), and each gap surfaces at push
+time. Seed with a script that verifies each step on disk and exits non-zero when
+the worktree is not ready. On APFS, clone the build dir with `cp -Rc`: a cold
+build dir is why the first gate times out.
 
-Before starting anything that compiles — and before diagnosing a timing-out gate —
-check the compiler process count and wait for zero.
+## Clean up, and do not trust `du`
 
-**Detail:** `~/.claude/rules-reference/agent-parallelism-measurements.md` — CPU contention numbers (load 136 on 12 cores), process counting pitfalls, cold build costs (60m24s).
-
-- **Count PROCESSES, never grep matches** — `pgrep -x <name> | wc -l`.
-- **A per-worktree build dir is not the only lock.** Package-manager caches are
-  usually one lock for the whole machine. When diagnosing a stalled command, `lsof <cache-lock-path>` names the holder.
-- **Never build in the tree you are about to push from.** A concurrent build holds
-  the lock, and the gate then burns its entire budget waiting.
-
-## Seed a new worktree BEFORE any agent runs in it
-
-A fresh worktree is missing everything gitignored, and each gap surfaces only at push time, after the work is done. Typical gaps: dependency installs, fetched binaries, prebuilt frontend `dist/`, and a warm build directory.
-
-Write the seeding as a **script that verifies each step on disk, names anything that did not happen, and exits non-zero when the worktree is not ready.**
-
-On APFS, seed the build directory with `cp -Rc` — a clonefile, copy-on-write, so ~12 GB costs seconds and no disk. **A cold build directory is why the first gate times out, and it is not your diff's fault.** Each worktree keeps its OWN, cloned once at creation, diverging from then on.
-
-**Detail:** `~/.claude/rules-reference/agent-parallelism-measurements.md` — cold build cost (3m40s after cloning vs timeout before).
-
-## Clean up, and do not trust `du` for what you get back
-
-The moment work is pushed, remove the worktree AND its build directory. Nothing else reclaims them.
-
-But a clonefile-seeded build dir SHARES most of its blocks with the tree it was cloned from. `du -sh` reports apparent size; deleting the copy frees only the blocks that actually diverged. **Never delete another session's build directory to free space on a `du` number.** Check `df` before and after your own cleanup.
-
-**Detail:** `~/.claude/rules-reference/agent-parallelism-measurements.md` — the 50G→2GiB case, the 1.4GiB free incident.
-
-Two rules that make this safe:
-
-- **Push before you clean, and verify with `git ls-remote`** — not with the push command's exit code.
-- **Never clean a worktree that is not yours.** Check `git -C <path> status --porcelain` first.
-
-Build directories nobody pushes from are the rest of the pile (38 on one
-machine, 152 GB by `du`). [`target-gc`](https://github.com/decebal/target-gc)
-evicts idle Cargo-tagged ones hourly and never one in use.
+Once work is pushed and `git ls-remote` confirms it, remove the worktree and its
+build dir. A clonefile-seeded build dir shares most blocks with its source, so
+`du` overstates what deleting it frees; check `df` before and after. Never clean
+a worktree that is not yours (`git -C <path> status --porcelain` first).
+[`target-gc`](https://github.com/decebal/target-gc) evicts idle Cargo build dirs.

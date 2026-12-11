@@ -5,7 +5,10 @@ On-demand detail and evidence for portable rules. These docs hold the incident n
 ## By rule
 
 ### Git discipline
-- [`git-discipline-incidents.md`](git-discipline-incidents.md) — the 61-commit dead branch, the 11-commit collapse, one session's 29 PRs, the backgrounded commit that shipped an empty branch
+- [`git-discipline-incidents.md`](git-discipline-incidents.md) — the 61-commit dead branch, the 11-commit collapse, one session's 29 PRs, the backgrounded commit that shipped an empty branch, the plan PR marked ready, hand-built stacks, "the user must push manually"
+
+### Anti-slop
+- [`anti-slop-incident.md`](anti-slop-incident.md) — the 2026-09-16 leaked-key report, sources for the patterns and thresholds
 
 ### Agent parallelism
 - [`agent-parallelism-measurements.md`](agent-parallelism-measurements.md) — file-count split calculations, CPU contention measurements, process counting, disk cleanup

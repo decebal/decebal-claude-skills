@@ -32,18 +32,18 @@ fn comment_hygiene_context_stays_small_as_comments_multiply() {
     let markers = comment_hygiene::markers_for("a.ts").expect("ts markers");
 
     let one = comment_hygiene::comment_lines("// set up the listener\nconst a = 1;", markers);
-    let text = comment_hygiene::context_for("/x/a.ts", &one);
+    let text = comment_hygiene::reason(&[("/x/a.ts".into(), one)]);
     assert_under("comment-hygiene, 1 comment", &text, 80);
 
     let five = comment_hygiene::comment_lines(
         "// one\n// two\n// three\n// four\n// five\nconst a = 1;",
         markers,
     );
-    let text_five = comment_hygiene::context_for("/x/a.ts", &five);
+    let text_five = comment_hygiene::reason(&[("/x/a.ts".into(), five)]);
     assert_under("comment-hygiene, 5 comments", &text_five, 90);
 
     // Five comments cost barely more than one: the fixed instruction dominates,
-    // which is why it points at CLAUDE.md instead of restating the tests.
+    // which is why it points at rules/comments.md instead of restating the tests.
     let growth = text_five.len() - text.len();
     assert!(growth < 60, "per-comment growth was {growth} B");
 }
@@ -51,7 +51,7 @@ fn comment_hygiene_context_stays_small_as_comments_multiply() {
 #[test]
 fn a_bash_hygiene_block_is_a_line_not_a_lecture() {
     // Exit 2 puts this on stderr, which IS billed to the model.
-    let v = bash_hygiene::violations("ls && pwd", None);
+    let v = bash_hygiene::violations("make build | tee log", None);
     assert_under(
         "bash-hygiene, one violation",
         &bash_hygiene::remediation(&v, None),

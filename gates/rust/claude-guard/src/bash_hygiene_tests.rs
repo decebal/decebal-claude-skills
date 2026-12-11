@@ -42,18 +42,18 @@ fn a_heredoc_keeps_its_newlines() {
 }
 
 #[test]
-fn chains_and_separators_block() {
-    assert_eq!(decide("ls && pwd"), Verdict::Block);
-    assert_eq!(decide("ls || pwd"), Verdict::Block);
-    assert_eq!(decide("ls ; pwd"), Verdict::Block);
-    assert_eq!(decide("ls\npwd"), Verdict::Block);
+fn chains_and_separators_are_left_to_infra_guard() {
+    assert_eq!(decide("ls && pwd"), Verdict::Allow);
+    assert_eq!(decide("ls || pwd"), Verdict::Allow);
+    assert_eq!(decide("ls ; pwd"), Verdict::Allow);
+    assert_eq!(decide("ls\npwd"), Verdict::Allow);
 }
 
 #[test]
-fn substitutions_block() {
-    assert_eq!(decide("diff <(ls) <(ls)"), Verdict::Block);
-    assert_eq!(decide("echo $(date)"), Verdict::Block);
-    assert_eq!(decide("echo `date`"), Verdict::Block);
+fn substitutions_are_left_to_infra_guard() {
+    assert_eq!(decide("diff <(ls) <(ls)"), Verdict::Allow);
+    assert_eq!(decide("echo $(date)"), Verdict::Allow);
+    assert_eq!(decide("echo `date`"), Verdict::Allow);
 }
 
 #[test]
@@ -98,25 +98,23 @@ fn a_temp_path_matches_only_on_a_boundary() {
 fn an_unpaired_quote_does_not_hide_the_rest_of_the_line() {
     // Swallowing from the quote to end-of-string would make every violation
     // after it invisible — a false negative that reads as a clean command.
-    assert_eq!(decide("echo 'unterminated && pwd"), Verdict::Block);
+    assert_eq!(decide("echo 'unterminated | tee x"), Verdict::Block);
 }
 
 #[test]
 fn remediation_names_only_the_classes_that_fired() {
-    let v = violations("ls && pwd", None);
-    let text = remediation(&v, None);
-    assert!(text.contains("Split into separate Bash calls"));
-    assert!(!text.contains("run_in_background"), "{text}");
-    assert!(!text.contains("inner command"), "{text}");
+    let v = violations("cat x | tee y", Some("/scratch"));
+    let text = remediation(&v, Some("/scratch"));
+    assert!(text.contains("run_in_background"));
+    assert!(!text.contains("/scratch"), "{text}");
 }
 
 #[test]
 fn remediation_covers_every_class_that_fired() {
-    let v = violations("echo $(date) && cat x | tee y", None);
-    let text = remediation(&v, None);
-    assert!(text.contains("Split into separate Bash calls"));
-    assert!(text.contains("inner command"));
+    let v = violations("cat /tmp/x | tee y", Some("/scratch"));
+    let text = remediation(&v, Some("/scratch"));
     assert!(text.contains("run_in_background"));
+    assert!(text.contains("Use /scratch"));
 }
 
 #[test]

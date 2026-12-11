@@ -4,7 +4,7 @@
 //! claude-guard infra-guard        # PreToolUse, Bash
 //! claude-guard bash-hygiene       # PreToolUse, Bash
 //! claude-guard prompt-number      # PreToolUse, Write|Edit
-//! claude-guard comment-hygiene    # PostToolUse, Edit|Write|MultiEdit
+//! claude-guard comment-hygiene    # Stop (this turn's added comment lines)
 //! claude-guard pr-guard           # PreToolUse, Bash
 //! claude-guard stack-guard        # PreToolUse, Bash
 //! claude-guard handoff-guard      # Stop (no command handed to the user to run)

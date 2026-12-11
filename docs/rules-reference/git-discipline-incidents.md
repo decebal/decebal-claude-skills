@@ -48,3 +48,22 @@ A backgrounded `commit; ...; push` chain hid a formatter failure in the
 pre-commit hook. The commit exited non-zero, the chained push ran anyway, and
 it shipped the branch at its PARENT commit: an empty branch with none of the
 work, which then could not open a PR (`No commits between main and <branch>`).
+
+## 2026-11-07: a plan PR marked ready
+
+A plan-only PR (#1846) was marked ready for review. The owner moved it back to
+draft and set the rule: ready means the feature works end-to-end, and a plan PR
+stays draft while the implementation lands on it.
+
+## 2026-11-10: hand-built stacks with no gate
+
+With stacking banned, one contributor had five hand-built chains open in one
+repo, none gated, several layers carrying more than one commit by one author,
+and one carrying a stale copy of its parent's commit. Stacking was allowed with
+rules, and `stack-guard` enforces them.
+
+## 2026-12-09: "the user must push manually"
+
+A release ended on push commands handed to the owner. The answer: "you should
+not need to wait on me to push, do it". An owner-approved push is asked once
+with the question tool and then run by the agent.
