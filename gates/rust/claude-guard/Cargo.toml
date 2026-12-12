@@ -34,6 +34,7 @@ serde_json = { workspace = true }
 # an existing ~/.claude/infra-guard-kosher.txt keeps working.
 sha2 = { workspace = true }
 gates-config = { workspace = true }
+owned-process = { workspace = true }
 # statvfs for disk-guard, signals and the uid for disk-watch.
 nix = { version = "0.32", default-features = false, features = ["fs", "signal", "user"] }
 

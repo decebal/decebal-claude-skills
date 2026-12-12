@@ -7,8 +7,9 @@ use gates_config::Config;
 use serde_json::json;
 
 use super::{
-    chose_continue, decide, deny_reason, format_overrides, parse_overrides, parse_pids, plist,
-    under_floor, Limits, Verdict, Volume, CONTINUE,
+    bare_argv0, chose_continue, decide, deny_reason, descends_from, format_overrides, frees_space,
+    parse_overrides, parse_parents, parse_pids, plist, under_floor, Limits, Verdict, Volume,
+    CONTINUE,
 };
 
 const GIB: u64 = 1024 * 1024 * 1024;
@@ -232,4 +233,88 @@ fn the_plist_runs_disk_watch_every_30_seconds() {
     );
     assert!(p.contains("<key>StartInterval</key><integer>30</integer>"));
     assert!(p.contains("com.claude-guard.disk-watch"));
+}
+
+#[test]
+fn cleanup_commands_pass_the_floor() {
+    let limits = Limits::default();
+    for cmd in [
+        "target-gc run",
+        "cargo clean",
+        "git -C ~/Projects/x worktree remove /tmp/wt",
+        "rm -rf ~/Library/Caches/pnpm",
+        "du -sh ~/Projects/* 2>/dev/null | sort -h",
+        "cd ~/Projects/x && cargo clean && df -h /",
+        "find /tmp -name '*.log' -delete",
+        "brew cleanup -s; pnpm store prune",
+        "git worktree remove /tmp/wt && git worktree prune",
+    ] {
+        assert!(frees_space(cmd, &limits), "{cmd}");
+    }
+}
+
+#[test]
+fn anything_that_writes_stays_blocked_at_the_floor() {
+    let limits = Limits::default();
+    for cmd in [
+        "cargo build",
+        "rm -rf target && cargo build",
+        "du -sh * > sizes.txt",
+        "find . -name x -exec cp {} /tmp ';'",
+        "git commit -m 'worktree remove'",
+        "rm $(cargo build --message-format short)",
+        "npm install",
+        "",
+        "cargo test -- clean",
+        "git clone https://x/y status",
+        "docker run ubuntu system prune",
+        "echo cargo build | xargs env",
+        "env -P rm cargo build",
+        "FOO=1 cargo build",
+        "ls $( (cargo build) )",
+        "ls; rg --pre ./build.sh . src",
+        "sort -o copy.bin huge.log",
+        "find / -fprint0 /tmp/all",
+        "git log -p --output=thesis.md",
+        "cat <<EOF > x",
+        "find . -e${U}xec dd if=/dev/zero of=big ';'",
+        "find . $'\\x2dexec' dd ';'",
+        "sort -${U}o big in.txt",
+        "sort -S 1 --compress-program=sh script.txt",
+        "git -C repo ls-remote --upload-pack='dd;:' .",
+        "grep \"x\nls \" ; dd if=/dev/zero of=big ; ls \"\nls \"",
+        "find . \\\ngrep -maxdepth 0 -exec dd ';'",
+        "find . -ex?c dd ';'",
+        "rm -rf ~/{a,b}",
+    ] {
+        assert!(!frees_space(cmd, &limits), "{cmd}");
+    }
+}
+
+#[test]
+fn the_reclaim_line_and_freeing_list_come_from_config() {
+    let config = Config::parse("reclaim_pct = \"4\"\nfreeing_cmds = [\"df\"]\n").unwrap();
+    let limits = Limits::from_config(&config);
+    assert_eq!(limits.reclaim, 4.0);
+    assert!(frees_space("df -h", &limits));
+    assert!(!frees_space("target-gc run", &limits));
+    assert_eq!(Limits::default().reclaim, 3.0);
+}
+
+#[test]
+fn ancestry_spares_the_reclaim_tree_only() {
+    let parents = parse_parents("  1 0\n100 1\n200 100\n300 200\n400 1\n");
+    assert!(descends_from(300, 100, &parents));
+    assert!(descends_from(100, 100, &parents));
+    assert!(!descends_from(400, 100, &parents));
+    assert!(!descends_from(999, 100, &parents));
+}
+
+#[test]
+fn a_rustup_path_cleanup_is_recognised() {
+    let limits = Limits::default();
+    let args = "/Users/me/.rustup/toolchains/1.95-aarch64-apple-darwin/bin/cargo clean -p x";
+    assert!(!frees_space(args, &limits));
+    assert!(frees_space(&bare_argv0(args), &limits));
+    assert_eq!(bare_argv0("/bin/df"), "df");
 }

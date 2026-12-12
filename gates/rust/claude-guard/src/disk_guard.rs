@@ -1,17 +1,25 @@
 //! `disk-guard` (PreToolUse and PostToolUse, every tool) and `disk-watch`
 //! (launchd, every 30 s): keep agents from filling a disk.
 //!
-//! Under `warn_pct` free on any watched volume, a PostToolUse firing adds one
-//! line of context, at most once per ten minutes. Under `floor_pct`, PreToolUse
-//! denies every tool except `AskUserQuestion` and `Read`, and the reason tells
-//! the agent to ask the user. A "Continue anyway" answer records an override for
-//! that volume, half a percentage point below where it stands, so the guard asks
-//! again if the agent keeps writing.
+//! Tiers, by free space on the fullest watched volume:
+//!
+//! - under `warn_pct`: a PostToolUse firing adds one line of context, at most
+//!   once per ten minutes.
+//! - under `reclaim_pct`: `disk-watch` starts one reclaim session
+//!   (`disk_reclaim`), a headless Claude Code run whose only job is freeing
+//!   space.
+//! - under `floor_pct`: PreToolUse denies every tool except the read-only ones
+//!   and a Bash command made only of space-freeing and inspecting commands, and
+//!   the reason tells the agent to ask the user. A "Continue anyway" answer
+//!   records an override for that volume, half a percentage point below where
+//!   it stands, so the guard asks again if the agent keeps writing. The reclaim
+//!   session is exempt.
+//! - under `pause_pct`: `disk-watch` sends SIGSTOP to the configured build and
+//!   install processes, except the reclaim session's own, and SIGCONT once
+//!   every volume is a point above `pause_pct` again. Stopped, not killed.
 //!
 //! Hooks only fire on tool calls, and a build already running keeps writing
-//! between them. `disk-watch` covers that: under `pause_pct` it sends SIGSTOP to
-//! the configured build and install processes, and SIGCONT once every volume is
-//! a point above `pause_pct` again. Stopped, not killed: nothing is lost.
+//! between them; that is why the reclaim and pause tiers run from launchd.
 //!
 //! A sparse disk image reports the free space of the disk that holds it, so
 //! watching the host volumes covers images mounted elsewhere.
@@ -31,10 +39,80 @@ use nix::sys::statvfs::{statvfs, FsFlags};
 use nix::unistd::Pid;
 use serde_json::Value;
 
+use crate::disk_reclaim;
 use crate::hook;
+use crate::infra::shell;
 
 pub(crate) const CONTINUE: &str = "Continue anyway";
-const ALWAYS_ALLOWED: &[&str] = &["AskUserQuestion", "Read"];
+const ALWAYS_ALLOWED: &[&str] = &["AskUserQuestion", "Read", "Glob", "Grep"];
+
+/// Commands that free space, or only look: the first word, then the next
+/// words exactly (`git -C <dir>` aside). A Bash call made of nothing else passes
+/// the floor, so a session can still clean up the disk that stopped it.
+const FREEING_CMDS: &[&str] = &[
+    "target-gc",
+    "cargo clean",
+    "git worktree remove",
+    "git worktree prune",
+    "git worktree list",
+    "git status",
+    "rm",
+    "rmdir",
+    "trash",
+    "brew cleanup",
+    "brew autoremove",
+    "pnpm store prune",
+    "npm cache clean",
+    "yarn cache clean",
+    "bun pm cache rm",
+    "uv cache clean",
+    "pip cache purge",
+    "go clean",
+    "docker system prune",
+    "docker image prune",
+    "docker builder prune",
+    "docker container prune",
+    "hdiutil compact",
+    "hdiutil info",
+    "tmutil deletelocalsnapshots",
+    "tmutil listlocalsnapshots",
+    "diskutil list",
+    "diskutil info",
+    "xcrun simctl delete",
+    "df",
+    "du",
+    "ls",
+    "find",
+    "stat",
+    "cd",
+    "pwd",
+    "ps",
+    "pgrep",
+    "sort",
+    "grep",
+    "head",
+    "tail",
+    "wc",
+];
+
+/// Flags, by prefix, that make an allowed command run or write something.
+const FORBIDDEN_FLAGS: &[(&str, &[&str])] = &[
+    ("find", &["-exec", "-ok", "-fprint", "-fls"]),
+    (
+        "sort",
+        &[
+            "-o",
+            "--output",
+            "-T",
+            "--temporary-directory",
+            "--compress",
+        ],
+    ),
+];
+/// Shell syntax that hides a command or a flag from a word-level check:
+/// expansion and substitution, subshells, redirection and heredocs, escapes and
+/// continuations, brace expansion, and more than one line.
+const OPAQUE: &[&str] = &["$", "`", "(", ")", ">", "<", "\\", "{", "}", "\n"];
 const WARN_EVERY_SECS: u64 = 600;
 const OVERRIDE_STEP_PCT: f64 = 0.5;
 const RESUME_MARGIN_PCT: f64 = 1.0;
@@ -56,7 +134,7 @@ impl Volume {
         self.free as f64 * 100.0 / self.total as f64
     }
 
-    fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         format!(
             "{} has {:.1} GiB free ({:.1}%)",
             self.path.display(),
@@ -69,9 +147,11 @@ impl Volume {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Limits {
     pub warn: f64,
+    pub reclaim: f64,
     pub floor: f64,
     pub pause: f64,
     pub pause_procs: Vec<String>,
+    pub freeing_cmds: Vec<String>,
     pub volumes: Option<Vec<PathBuf>>,
 }
 
@@ -79,8 +159,10 @@ impl Default for Limits {
     fn default() -> Self {
         Limits {
             warn: 5.0,
+            reclaim: 3.0,
             floor: 2.0,
             pause: 1.0,
+            freeing_cmds: FREEING_CMDS.iter().map(|s| s.to_string()).collect(),
             pause_procs: [
                 "cargo",
                 "rustc",
@@ -112,6 +194,9 @@ impl Limits {
         if let Some(v) = pct("warn_pct") {
             limits.warn = v;
         }
+        if let Some(v) = pct("reclaim_pct") {
+            limits.reclaim = v;
+        }
         if let Some(v) = pct("floor_pct") {
             limits.floor = v;
         }
@@ -120,6 +205,9 @@ impl Limits {
         }
         if let Some(procs) = config.list("pause_procs") {
             limits.pause_procs = procs;
+        }
+        if let Some(cmds) = config.list("freeing_cmds") {
+            limits.freeing_cmds = cmds;
         }
         limits.volumes = config
             .list("volumes")
@@ -130,18 +218,18 @@ impl Limits {
 
 /// `DISK_GUARD_CONFIG` points one session (or one test) at its own config, and
 /// its state files then live beside it instead of in `~/.claude`.
-fn config_path() -> Option<PathBuf> {
+pub(crate) fn config_path() -> Option<PathBuf> {
     match std::env::var_os("DISK_GUARD_CONFIG") {
         Some(path) => Some(PathBuf::from(path)),
         None => std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".claude/disk-guard.toml")),
     }
 }
 
-fn state_dir() -> Option<PathBuf> {
+pub(crate) fn state_dir() -> Option<PathBuf> {
     config_path().and_then(|p| p.parent().map(Path::to_path_buf))
 }
 
-fn load_limits() -> Limits {
+pub(crate) fn load_limits() -> Limits {
     let Some(path) = config_path() else {
         return Limits::default();
     };
@@ -169,7 +257,7 @@ fn stat(path: &Path) -> Option<Volume> {
 /// system volume, so the boot disk is read through its data volume. A symlink
 /// (`Macintosh HD` -> `/`) is skipped, and so is a directory on the same device
 /// as `/Volumes`, which is not a mount.
-fn volumes(limits: &Limits) -> Vec<Volume> {
+pub(crate) fn volumes(limits: &Limits) -> Vec<Volume> {
     if let Some(paths) = &limits.volumes {
         return paths.iter().filter_map(|p| stat(p)).collect();
     }
@@ -268,7 +356,7 @@ fn fullest<'a>(vols: impl IntoIterator<Item = &'a Volume>) -> Option<&'a Volume>
 /// A billed deny reason: it carries the question to ask and nothing else.
 pub(crate) fn deny_reason(v: &Volume, limits: &Limits) -> String {
     format!(
-        "disk-guard: {}, under the {}% floor. Stop and call AskUserQuestion: header \"Disk floor\", a question naming the volume and containing \"disk-guard\", options \"Free space first (Recommended)\", \"{CONTINUE}\", \"Stop this session\".",
+        "disk-guard: {}, under the {}% floor. Bash made only of cleanup commands (target-gc, rm, git worktree remove, cargo clean, brew cleanup, du, df) still runs. Otherwise stop and call AskUserQuestion: header \"Disk floor\", a question naming the volume and containing \"disk-guard\", options \"Free space first (Recommended)\", \"{CONTINUE}\", \"Stop this session\".",
         v.describe(),
         limits.floor
     )
@@ -276,10 +364,56 @@ pub(crate) fn deny_reason(v: &Volume, limits: &Limits) -> String {
 
 pub(crate) fn warning(v: &Volume, limits: &Limits) -> String {
     format!(
-        "disk-guard: {}. Under {}% every tool call is blocked; avoid large builds or installs there.",
+        "disk-guard: {}. Under {}% a reclaim session starts; under {}% every tool call but cleanup is blocked. Avoid large builds or installs there.",
         v.describe(),
+        limits.reclaim,
         limits.floor
     )
+}
+
+/// Every command in this Bash line is in `freeing_cmds`. Fails closed: any
+/// syntax a word-level check cannot see through rejects the whole line, and the
+/// head is the literal first word, so `env`, `xargs` or `FOO=1` never pass.
+pub(crate) fn frees_space(command: &str, limits: &Limits) -> bool {
+    let quiet = ["2>/dev/null", "&>/dev/null", ">/dev/null"]
+        .iter()
+        .fold(command.to_string(), |c, r| c.replace(r, ""));
+    if quiet.trim().is_empty() || OPAQUE.iter().any(|o| quiet.contains(o)) {
+        return false;
+    }
+    let mut segs = shell::segments(&quiet).into_iter().peekable();
+    segs.peek().is_some() && segs.all(|seg| segment_frees(&seg.words, &limits.freeing_cmds))
+}
+
+fn segment_frees(words: &[String], allowed: &[String]) -> bool {
+    let Some(head) = words.first().map(String::as_str) else {
+        return true;
+    };
+    let mut rest = &words[1..];
+    while head == "git" && rest.first().is_some_and(|w| w == "-C") && rest.len() > 1 {
+        rest = &rest[2..];
+    }
+    let forbidden = FORBIDDEN_FLAGS
+        .iter()
+        .filter(|(cmd, _)| *cmd == head)
+        .flat_map(|(_, flags)| flags.iter());
+    let globbed_flag = |w: &String| w.starts_with('-') && w.contains(['*', '?', '[']);
+    if forbidden.clone().next().is_some() && rest.iter().any(globbed_flag) {
+        return false;
+    }
+    if forbidden
+        .clone()
+        .any(|f| rest.iter().any(|w| w.starts_with(f)))
+    {
+        return false;
+    }
+    allowed.iter().any(|entry| {
+        let mut parts = entry.split_whitespace();
+        parts.next() == Some(head)
+            && parts
+                .enumerate()
+                .all(|(i, want)| rest.get(i).is_some_and(|w| w == want))
+    })
 }
 
 /// The user answered "Continue anyway" to a question this guard asked for.
@@ -309,7 +443,7 @@ pub(crate) fn chose_continue(payload: &Value) -> bool {
             .is_some_and(|s| s.contains(&format!("=\"{CONTINUE}")))
 }
 
-fn now_secs() -> u64 {
+pub(crate) fn now_secs() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_secs())
@@ -325,7 +459,15 @@ pub fn run(payload: &Value) -> ! {
     let mut overrides = read_overrides(&dir);
     let tool = hook::str_at(payload, &["tool_name"]);
 
+    if disk_reclaim::is_reclaim_session() {
+        hook::allow()
+    }
+
     if hook::str_at(payload, &["hook_event_name"]) == "PreToolUse" {
+        if tool == "Bash" && frees_space(hook::str_at(payload, &["tool_input", "command"]), &limits)
+        {
+            hook::allow()
+        }
         match decide(tool, &vols, &limits, &overrides) {
             Verdict::Deny(reason) => hook::deny(&reason),
             _ => hook::allow(),
@@ -367,7 +509,7 @@ pub fn run(payload: &Value) -> ! {
     hook::allow()
 }
 
-fn notify(message: &str) {
+pub(crate) fn notify(message: &str) {
     let script = format!(
         "display notification \"{}\" with title \"disk-watch\"",
         message.replace('"', "'")
@@ -387,8 +529,62 @@ pub(crate) fn parse_pids(text: &str) -> Vec<i32> {
     text.lines().filter_map(|l| l.trim().parse().ok()).collect()
 }
 
-/// One launchd tick. Pauses under `pause_pct`; resumes what it paused once
-/// every volume is `RESUME_MARGIN_PCT` above it, so it does not flap.
+/// `cargo clean` for `/Users/me/.rustup/toolchains/x/bin/cargo clean`, so a
+/// rustup-launched cleanup matches `freeing_cmds`.
+pub(crate) fn bare_argv0(args: &str) -> String {
+    match args.split_once(' ') {
+        Some((head, rest)) => format!("{} {rest}", head.rsplit('/').next().unwrap_or(head)),
+        None => args.rsplit('/').next().unwrap_or(args).to_string(),
+    }
+}
+
+/// One `ps -o <field>` value for `pid`, empty when it is gone.
+fn ps_field(pid: i32, field: &str) -> String {
+    Command::new("ps")
+        .args(["-o", field, "-p", &pid.to_string()])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+        .unwrap_or_default()
+}
+
+/// `pid -> ppid` for every process, from one `ps` call.
+fn parent_map() -> BTreeMap<i32, i32> {
+    Command::new("ps")
+        .args(["-axo", "pid=,ppid="])
+        .output()
+        .map(|o| parse_parents(&String::from_utf8_lossy(&o.stdout)))
+        .unwrap_or_default()
+}
+
+pub(crate) fn parse_parents(text: &str) -> BTreeMap<i32, i32> {
+    text.lines()
+        .filter_map(|l| {
+            let mut it = l.split_whitespace();
+            Some((it.next()?.parse().ok()?, it.next()?.parse().ok()?))
+        })
+        .collect()
+}
+
+/// `pid` is `root` or descends from it.
+pub(crate) fn descends_from(pid: i32, root: i32, parents: &BTreeMap<i32, i32>) -> bool {
+    let mut at = pid;
+    for _ in 0..64 {
+        if at == root {
+            return true;
+        }
+        match parents.get(&at) {
+            Some(&p) if p > 1 && p != at => at = p,
+            _ => return false,
+        }
+    }
+    false
+}
+
+/// One launchd tick. Starts the reclaim session under `reclaim_pct`. Pauses
+/// under `pause_pct`, sparing the reclaim session's tree and any process whose
+/// own command line frees space (`cargo clean`); resumes what it
+/// paused once every volume is `RESUME_MARGIN_PCT` above it, so it does not
+/// flap.
 pub fn watch() -> ExitCode {
     let Some(dir) = state_dir() else {
         return ExitCode::SUCCESS;
@@ -400,11 +596,29 @@ pub fn watch() -> ExitCode {
         .map(|t| parse_pids(&t))
         .unwrap_or_default();
 
+    if let Some(low) = fullest(vols.iter().filter(|v| v.pct_free() < limits.reclaim)) {
+        disk_reclaim::kick(&dir, low);
+    }
+
     if let Some(low) = vols.iter().find(|v| v.pct_free() < limits.pause) {
+        let reclaimer = disk_reclaim::live_pid(&dir);
+        let parents = if reclaimer.is_some() {
+            parent_map()
+        } else {
+            BTreeMap::new()
+        };
+        let spared = |pid: i32| {
+            reclaimer.is_some_and(|r| {
+                descends_from(pid, r, &parents) || ps_field(pid, "pgid=").parse() == Ok(r)
+            }) || frees_space(&bare_argv0(&ps_field(pid, "args=")), &limits)
+        };
         let mut fresh = Vec::new();
         for name in &limits.pause_procs {
             for pid in pids_named(name) {
-                if !paused.contains(&pid) && kill(Pid::from_raw(pid), Signal::SIGSTOP).is_ok() {
+                if !paused.contains(&pid)
+                    && !spared(pid)
+                    && kill(Pid::from_raw(pid), Signal::SIGSTOP).is_ok()
+                {
                     fresh.push(pid);
                 }
             }
@@ -425,7 +639,10 @@ pub fn watch() -> ExitCode {
         .iter()
         .all(|v| v.pct_free() >= limits.pause + RESUME_MARGIN_PCT);
     if clear && !paused.is_empty() {
-        for pid in &paused {
+        for pid in paused
+            .iter()
+            .filter(|p| ps_field(**p, "stat=").starts_with('T'))
+        {
             let _ = kill(Pid::from_raw(*pid), Signal::SIGCONT);
         }
         let _ = std::fs::remove_file(&ledger);
@@ -461,7 +678,8 @@ pub(crate) fn plist(exe: &Path, log: &Path) -> String {
     )
 }
 
-/// `disk-watch install`: write the LaunchAgent and (re)load it.
+/// `disk-watch install`: write both LaunchAgents, the 30 s watcher and the
+/// on-demand reclaim job it kicks, and (re)load them.
 pub fn install() -> ExitCode {
     let (Some(dir), Some(home), Ok(exe)) = (
         state_dir(),
@@ -472,16 +690,31 @@ pub fn install() -> ExitCode {
         return ExitCode::FAILURE;
     };
     let agents = home.join("Library/LaunchAgents");
-    let path = agents.join(format!("{LABEL}.plist"));
-    let written = std::fs::create_dir_all(&agents)
-        .and_then(|()| std::fs::write(&path, plist(&exe, &dir.join("disk-guard-watch.log"))));
-    if let Err(e) = written {
-        eprintln!("disk-watch install: {}: {e}", path.display());
-        return ExitCode::FAILURE;
+    let path_env = std::env::var("PATH").unwrap_or_default();
+    let jobs = [
+        (LABEL, plist(&exe, &dir.join("disk-guard-watch.log"))),
+        (
+            disk_reclaim::LABEL,
+            disk_reclaim::plist(&exe, &dir.join("disk-guard-reclaim.log"), &path_env),
+        ),
+    ];
+    for (label, contents) in jobs {
+        if let Err(e) = load_agent(&agents, label, &contents) {
+            eprintln!("disk-watch install: {e}");
+            return ExitCode::FAILURE;
+        }
     }
+    ExitCode::SUCCESS
+}
+
+fn load_agent(agents: &Path, label: &str, contents: &str) -> Result<(), String> {
+    let path = agents.join(format!("{label}.plist"));
+    std::fs::create_dir_all(agents)
+        .and_then(|()| std::fs::write(&path, contents))
+        .map_err(|e| format!("{}: {e}", path.display()))?;
     let domain = format!("gui/{}", nix::unistd::getuid());
     let _ = Command::new("launchctl")
-        .args(["bootout", &format!("{domain}/{LABEL}")])
+        .args(["bootout", &format!("{domain}/{label}")])
         .output();
     match Command::new("launchctl")
         .args(["bootstrap", &domain])
@@ -490,15 +723,9 @@ pub fn install() -> ExitCode {
     {
         Ok(s) if s.success() => {
             println!("disk-watch: loaded {}", path.display());
-            ExitCode::SUCCESS
+            Ok(())
         }
-        _ => {
-            eprintln!(
-                "disk-watch install: launchctl bootstrap failed for {}",
-                path.display()
-            );
-            ExitCode::FAILURE
-        }
+        _ => Err(format!("launchctl bootstrap failed for {}", path.display())),
     }
 }
 
