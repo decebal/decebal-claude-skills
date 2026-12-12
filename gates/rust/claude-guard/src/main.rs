@@ -14,6 +14,9 @@
 //! claude-guard disk-watch         # launchd tick; `disk-watch install` loads it
 //! claude-guard release-guard      # PreToolUse, Bash (waits while a release gate runs)
 //! claude-guard trust '<command>'  # vet a wrapper chain, record the judgement
+//! claude-guard guards             # the hook subcommands this build has, one per line
+//! claude-guard doctor             # registered hooks this build lacks, and where it came from
+//! claude-guard --version          # version, commit and branch of this build
 //! ```
 //!
 //! Each hook subcommand reads one JSON payload on stdin. Exit 0 with no output
@@ -22,11 +25,16 @@
 //! An unparseable payload allows. A guard that crashed on a surprising field
 //! shape would fail closed on every tool call, and that blast radius is worse
 //! than the miss.
+//!
+//! A hook naming a guard this build does not have asks rather than blocks: the
+//! build cannot enforce a guard it lacks, and a block on every Bash call also
+//! blocks the reinstall that fixes it.
 
 mod ask_gate;
 mod bash_hygiene;
 mod comment_hygiene;
 mod disk_guard;
+mod doctor;
 mod handoff_guard;
 mod hook;
 mod infra;
@@ -41,7 +49,52 @@ mod trust;
 #[path = "payload_size_tests.rs"]
 mod payload_size_tests;
 
+#[cfg(test)]
+#[path = "doctor_tests.rs"]
+mod doctor_tests;
+
+use std::io::IsTerminal;
 use std::process::ExitCode;
+
+/// The hook subcommands, in the order the usage line lists them.
+pub const GUARDS: &[&str] = &[
+    "infra-guard",
+    "bash-hygiene",
+    "prompt-number",
+    "comment-hygiene",
+    "pr-guard",
+    "stack-guard",
+    "handoff-guard",
+    "target-guard",
+    "ask-gate",
+    "disk-guard",
+    "release-guard",
+];
+
+pub fn build_stamp() -> String {
+    format!(
+        "claude-guard {} ({})",
+        env!("CARGO_PKG_VERSION"),
+        env!("CLAUDE_GUARD_BUILD")
+    )
+}
+
+fn usage() -> String {
+    format!(
+        "usage: claude-guard <{}|disk-watch|trust|guards|doctor|--version>",
+        GUARDS.join("|")
+    )
+}
+
+/// What a hook calling a guard this build lacks gets back.
+pub fn missing_guard_reason(sub: &str) -> String {
+    format!(
+        "A hook calls `claude-guard {sub}`, but the installed {} has no such guard: \
+         it predates the hook or was built from another branch. Approve to run this \
+         call without that guard. `claude-guard doctor` names the fix.",
+        build_stamp()
+    )
+}
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -57,25 +110,36 @@ fn main() -> ExitCode {
         };
     }
 
-    let hookish = matches!(
-        sub,
-        "infra-guard"
-            | "bash-hygiene"
-            | "prompt-number"
-            | "comment-hygiene"
-            | "pr-guard"
-            | "stack-guard"
-            | "handoff-guard"
-            | "target-guard"
-            | "ask-gate"
-            | "disk-guard"
-            | "release-guard"
-    );
-    if !hookish {
-        eprintln!(
-            "usage: claude-guard <infra-guard|bash-hygiene|prompt-number|comment-hygiene|pr-guard|stack-guard|handoff-guard|target-guard|ask-gate|disk-guard|release-guard|disk-watch|trust>"
-        );
-        return ExitCode::from(2);
+    match sub {
+        "guards" => {
+            println!("{}", GUARDS.join("\n"));
+            return ExitCode::SUCCESS;
+        }
+        "doctor" => return doctor::run(GUARDS),
+        "--version" | "version" => {
+            println!("{}", build_stamp());
+            return ExitCode::SUCCESS;
+        }
+        _ => {}
+    }
+
+    if !GUARDS.contains(&sub) {
+        // From a terminal this is a typo; from a hook it is a build that lacks a
+        // registered guard.
+        if std::io::stdin().is_terminal() {
+            eprintln!("{}", usage());
+            return ExitCode::from(2);
+        }
+        let Some(payload) = hook::read_payload() else {
+            eprintln!("{}", usage());
+            return ExitCode::from(2);
+        };
+        let reason = missing_guard_reason(sub);
+        if hook::str_at(&payload, &["hook_event_name"]) == "PreToolUse" {
+            hook::ask(&reason);
+        }
+        eprintln!("{reason}");
+        return ExitCode::SUCCESS;
     }
 
     let Some(payload) = hook::read_payload() else {

@@ -3,12 +3,16 @@
 //! same guard (an absolute path to the binary, say) counts as present, so a rerun
 //! finds what an earlier install or a hand edit wrote and changes nothing.
 
+use crate::cn::DEADLINE;
 use crate::repo::{read_json, Repo};
 use crate::report::Report;
 use serde_json::{json, Map, Value};
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::process::{Command, Stdio};
+use std::thread;
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const CLAUDE_TEMPLATE: &str = "settings.json";
 pub const CODEX_TEMPLATE: &str = "codex-hooks.json";
@@ -59,6 +63,55 @@ pub fn signature(command: &str) -> (&str, &str) {
     let mut words = command.split_whitespace();
     let exe = words.next().unwrap_or("").rsplit('/').next().unwrap_or("");
     (exe, words.next().unwrap_or(""))
+}
+
+/// The guard subcommands an installed executable reports through `<exe> guards`.
+///
+/// `None` when the executable is missing, predates the `guards` subcommand, or
+/// does not answer within the deadline (it is then killed and reaped), so a
+/// caller cannot tell what it supports and checks nothing. The list is a few
+/// lines, well under a pipe buffer, so it is read after the child exits.
+pub fn supported(program: &str) -> Option<Vec<String>> {
+    let mut child = Command::new(program)
+        .arg("guards")
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    let deadline = Instant::now() + DEADLINE;
+    let status = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status,
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
+        }
+    };
+    if !status.success() {
+        return None;
+    }
+    let mut text = String::new();
+    child.stdout.take()?.read_to_string(&mut text).ok()?;
+    Some(text.lines().map(str::to_string).collect())
+}
+
+/// Why `command` must not be registered: the installed executable lacks its
+/// subcommand, so every matching tool call would reach the missing-guard path.
+pub fn unsupported_reason(command: &str) -> Option<String> {
+    let (exe, sub) = signature(command);
+    let program = command.split_whitespace().next()?;
+    let listed = supported(program)?;
+    if listed.iter().any(|s| s == sub) {
+        return None;
+    }
+    Some(format!(
+        "the installed {exe} has no `{sub}`; install it from this repo first \
+         (cargo install --force --path gates/rust/{exe})"
+    ))
 }
 
 /// The event and matcher of the group holding the guard `command` names, if any.
@@ -157,7 +210,18 @@ pub fn install(home: &Path, repo: &Repo, dry_run: bool, report: &mut Report) -> 
             continue;
         }
         let path = home.join(rel);
-        let guards = guards(&repo.template(template)?);
+        let mut guards = guards(&repo.template(template)?);
+        guards.retain(|guard| match unsupported_reason(&guard.command) {
+            Some(reason) => {
+                report.finding(
+                    "guard-unsupported",
+                    format!("{rel}: {}", guard.command),
+                    reason,
+                );
+                false
+            }
+            None => true,
+        });
         let existed = path.is_file();
         let mut doc = if existed {
             read_json(&path)?

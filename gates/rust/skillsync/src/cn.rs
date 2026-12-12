@@ -12,7 +12,7 @@ use std::process::{Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
-const DEADLINE: Duration = Duration::from_secs(10);
+pub const DEADLINE: Duration = Duration::from_secs(10);
 /// Commands whose first word is a group, so the second word is the subcommand.
 const GROUPS: [&str; 2] = ["task", "dep"];
 

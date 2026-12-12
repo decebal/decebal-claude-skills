@@ -48,6 +48,12 @@ reaped at it.
 Matchers already present are not rewritten by `hooks install`; `check` reports
 them as `hook-matcher` so they can be edited by hand.
 
+Before registering a guard, `hooks install` runs `<guard-binary> guards`. A guard
+the installed binary does not list is skipped and reported as `guard-unsupported`,
+and `check` reports a registered one the same way: a hook naming a guard the
+binary lacks reaches its missing-guard path on every tool call. A binary that does
+not answer `guards` (missing, or older than the subcommand) is not checked.
+
 `codex-guard` is not a member of `gates/rust` yet, so the Codex entries in
 `configs/codex-hooks.json` name a binary this workspace does not build.
 

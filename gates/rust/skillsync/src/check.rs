@@ -148,6 +148,15 @@ fn guard_hooks(home: &Path, repo: &Repo, report: &mut Report) -> Result<(), Stri
             }
         };
         let hook_map = doc.get("hooks").and_then(Value::as_object);
+        for registered in hooks::guards(&doc) {
+            if let Some(reason) = hooks::unsupported_reason(&registered.command) {
+                report.finding(
+                    "guard-unsupported",
+                    path.display(),
+                    format!("{}: {reason}", registered.command),
+                );
+            }
+        }
         for guard in guards {
             let expected = format!("{} [{}] {}", guard.event, guard.matcher, guard.command);
             match hook_map.and_then(|h| hooks::locate(h, &guard.command)) {
