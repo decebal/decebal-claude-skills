@@ -93,6 +93,7 @@ version = "0.1.0"
 dependencies = [
  "gates-config",
  "nix",
+ "owned-process",
  "regex",
  "serde_json",
  "sha2",

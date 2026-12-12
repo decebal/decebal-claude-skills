@@ -13,6 +13,7 @@
 //! claude-guard disk-guard         # PreToolUse + PostToolUse, every tool
 //! claude-guard disk-watch         # launchd tick; `disk-watch install` loads it
 //! claude-guard release-guard      # PreToolUse, Bash (waits while a release gate runs)
+//! claude-guard disk-reclaim       # launchd job disk-watch kicks: one space-freeing session
 //! claude-guard trust '<command>'  # vet a wrapper chain, record the judgement
 //! claude-guard guards             # the hook subcommands this build has, one per line
 //! claude-guard doctor             # registered hooks this build lacks, and where it came from
@@ -34,6 +35,7 @@ mod ask_gate;
 mod bash_hygiene;
 mod comment_hygiene;
 mod disk_guard;
+mod disk_reclaim;
 mod doctor;
 mod handoff_guard;
 mod hook;
@@ -81,7 +83,7 @@ pub fn build_stamp() -> String {
 
 fn usage() -> String {
     format!(
-        "usage: claude-guard <{}|disk-watch|trust|guards|doctor|--version>",
+        "usage: claude-guard <{}|disk-watch|disk-reclaim|trust|guards|doctor|--version>",
         GUARDS.join("|")
     )
 }
@@ -102,6 +104,9 @@ fn main() -> ExitCode {
 
     if sub == "trust" {
         return trust::run(args.get(1).map(String::as_str).unwrap_or(""));
+    }
+    if sub == "disk-reclaim" {
+        return disk_reclaim::run(&args[1..]);
     }
     if sub == "disk-watch" {
         return match args.get(1).map(String::as_str) {

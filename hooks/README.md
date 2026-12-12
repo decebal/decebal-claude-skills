@@ -14,8 +14,9 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 | `claude-guard target-guard` | PreToolUse, Bash | Denies a `CARGO_TARGET_DIR` or `--target-dir` inside an existing Cargo build directory, where `target-gc` can never expire it |
 | `claude-guard release-guard` | PreToolUse, Bash | While a release gate run holds `~/.local/state/release-freeze.json`, denies new builds, test runs, `task` and `git push`; running builds finish |
 | `claude-guard ask-gate` | Stop | Blocks a turn that ends on a question typed into the reply, and sends it back to be asked through AskUserQuestion with options and a recommendation |
-| `claude-guard disk-guard` | PreToolUse + PostToolUse, every tool | Warns under 5% free on any watched volume; under 2% denies every tool except AskUserQuestion and Read until the user answers |
-| `claude-guard disk-watch` | launchd, every 30 s | Under 1% free, pauses build and install processes with SIGSTOP; resumes them once space is back |
+| `claude-guard disk-guard` | PreToolUse + PostToolUse, every tool | Warns under 5% free on any watched volume; under 2% denies every tool except AskUserQuestion, Read, Glob, Grep and cleanup-only Bash until the user answers; the reclaim session is exempt |
+| `claude-guard disk-watch` | launchd, every 30 s | Under 3% free, starts the reclaim session; under 1%, pauses build and install processes with SIGSTOP (sparing the reclaim session's) and resumes them once space is back |
+| `claude-guard disk-reclaim` | launchd job `disk-watch` kicks | One headless Claude Code session that frees space, with a deadline and a cleanup-only tool allowlist |
 | `claude-guard trust '<cmd>'` | — | Vet a wrapper chain, record the judgement as a content hash |
 
 ## Why a binary and not shell
@@ -123,7 +124,7 @@ error, unreadable payload or missing dependency allows the call.
 | `ask-gate` | Stop, once per turn: a prose line ending in `?`, or handing over a decision ("want me to", "your call", "decisions for you"); code and `>` quotes skipped | none | none | `stop_hook_active` (second stop passes), no message, unreadable transcript |
 | `target-guard` | `CARGO_TARGET_DIR=<dir>`, `--target-dir <dir>` or `--target-dir=<dir>` where a proper ancestor of `<dir>` holds Cargo's `CACHEDIR.TAG` | none | none | No target dir named, a dir outside every build directory, unparseable payload |
 | `release-guard` | `cargo` build, test, check, clippy, nextest, run, install, bench or doc; `bun` run, test, build, x, install or add;, `bunx`, `npm`, `npx`, `pnpm`, `yarn`, `task`, `vitest`, `playwright`, `tauri`, `git push` (through `env`, `rtk`, `timeout` and env assignments) while the freeze file names an expiry in the future | none | none | No freeze file, unreadable or expired file, any other command |
-| `disk-guard` | Any tool but AskUserQuestion and Read while a watched volume is under `floor_pct` free and no "Continue anyway" override covers it | none | none | No `HOME`, unreadable volume, read-only volume, malformed config (defaults apply) |
+| `disk-guard` | Any tool but AskUserQuestion, Read, Glob, Grep and a Bash call made only of `freeing_cmds`, outside the reclaim session, while a watched volume is under `floor_pct` free and no "Continue anyway" override covers it | none | none | No `HOME`, unreadable volume, read-only volume, malformed config (defaults apply) |
 
 Every guard fails open; none fails closed. The table is a summary of the sources
 in `gates/rust/claude-guard/src`. Check the binary when in doubt:
@@ -378,9 +379,10 @@ Two layers, because a hook only fires when an agent calls a tool:
 | Free space on any watched volume | What happens |
 |---|---|
 | under `warn_pct` (5) | PostToolUse adds one line of context, at most once per ten minutes |
-| under `floor_pct` (2) | PreToolUse denies every tool except AskUserQuestion and Read. The reason tells the agent to ask: header "Disk floor", options "Free space first", "Continue anyway", "Stop this session" |
+| under `reclaim_pct` (3) | `disk-watch` kicks the `com.claude-guard.disk-reclaim` job: one headless Claude Code session whose only job is freeing space (below) |
+| under `floor_pct` (2) | PreToolUse denies every tool except AskUserQuestion, Read, Glob, Grep and a Bash call whose every command is in `freeing_cmds` (`target-gc`, `rm`, `git worktree remove`, `cargo clean`, `brew cleanup`, `du`, `df`, ...), matched on the literal first word and the subcommand in position. `$`, backticks, parentheses, braces, backslashes, a second line and redirection other than to `/dev/null` reject the whole line. The reason tells the agent to ask: header "Disk floor", options "Free space first", "Continue anyway", "Stop this session". The reclaim session is exempt |
 | "Continue anyway" answered | PostToolUse on AskUserQuestion records an override half a point below the current level; the guard asks again past it |
-| under `pause_pct` (1) | `disk-watch` sends SIGSTOP to `pause_procs`, notifies, and SIGCONTs them once every volume is a point above `pause_pct` |
+| under `pause_pct` (1) | `disk-watch` sends SIGSTOP to `pause_procs`, except the reclaim session's process tree and any process whose own command line frees space (`cargo clean`), notifies, and SIGCONTs them once every volume is a point above `pause_pct` |
 
 Watched volumes: the boot disk (through `/System/Volumes/Data`, since `/` is
 the sealed read-only system volume) and every writable mount under `/Volumes`.
@@ -391,6 +393,7 @@ config reader takes strings only:
 
 ```toml
 warn_pct = "5"
+reclaim_pct = "3"
 floor_pct = "2"
 pause_pct = "1"
 pause_procs = ["cargo", "rustc", "clippy-driver", "sccache", "pnpm", "npm", "bun", "esbuild"]
@@ -398,7 +401,36 @@ pause_procs = ["cargo", "rustc", "clippy-driver", "sccache", "pnpm", "npm", "bun
 ```
 
 State lives next to it: `disk-guard-override`, `disk-guard-warned`,
-`disk-guard-paused` (the PIDs `disk-watch` stopped), `disk-guard-watch.log`.
+`disk-guard-paused` (the PIDs `disk-watch` stopped), `disk-guard-watch.log`,
+and for the reclaim session `disk-guard-reclaim.pid`, `disk-guard-reclaim-last`,
+`disk-guard-reclaim.log` and `disk-guard-reclaim-report.md`.
+
+### The reclaim session
+
+`claude-guard disk-reclaim` runs `claude -p` with a fixed prompt: free space on
+the fullest volume until it is back above `warn_pct`, deleting only what
+regenerates (target-gc evictions, clean worktrees untouched for 24 hours whose
+work is pushed or merged, package and container caches, detached sparse
+images), and write anything doubtful, DerivedData and `~/Library/Caches`
+included, to `disk-guard-reclaim-report.md` for a person.
+
+- **One at a time.** launchd runs one instance of a job, the pid file stops a
+  manual run racing it, and `disk-watch` waits `reclaim_every_mins` (60) after
+  a start before kicking again.
+- **Owned.** launchd reaps `disk-reclaim`; `disk-reclaim` holds the `claude`
+  process group, kills it at `reclaim_timeout_mins` (20) or on SIGTERM, and
+  waits for it.
+- **Unattended but fenced.** `--permission-mode dontAsk` with an allowlist
+  (`reclaim_tools` replaces it): anything not on it is denied without a prompt.
+  The other hooks still run. A command-rewriting hook such as `rtk` changes
+  `df -h` to `rtk df -h` before the permission check, so each Bash rule has an
+  `rtk` twin. There is no `rm` rule: a `*` in it would also match a second path.
+- **Past the floor.** It carries `CLAUDE_GUARD_RECLAIM=1`; hooks inherit Claude
+  Code's environment, so `disk-guard` lets it through. A Bash call cannot set
+  that for the hooks.
+- `claude-guard disk-reclaim --dry-run` gives it read-only tools and asks for
+  the report only. `reclaim_claude` names the `claude` binary when launchd's
+  PATH (captured at install) does not find it.
 
 `DISK_GUARD_CONFIG=<path>` points one session at another config, with its
 state beside that file. Raising the floor in the shared config blocks every
@@ -407,7 +439,8 @@ session on the machine at once; to see the guard fire, start one session with
 space.
 
 Load the watcher with `claude-guard disk-watch install`. It writes
-`~/Library/LaunchAgents/com.claude-guard.disk-watch.plist` and bootstraps it.
+`~/Library/LaunchAgents/com.claude-guard.disk-watch.plist` and
+`com.claude-guard.disk-reclaim.plist` and bootstraps both.
 launchd owns each tick, so nothing outlives it. `node` is not in the default
 pause list: Claude Code itself may run under it.
 
