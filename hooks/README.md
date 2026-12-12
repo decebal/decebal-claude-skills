@@ -80,6 +80,27 @@ same block; `skillsync hooks install` merges it in without touching other keys.
 Use the absolute path (`$HOME/.cargo/bin/claude-guard …`) if `~/.cargo/bin` is not
 on the hook's `PATH`.
 
+### When the registered hooks and the installed build disagree
+
+Every build is version 0.1.0, and two branches can each install over the other.
+On 2026-12-12 a settings file registered `release-guard` while the installed
+build, from another branch, lacked it. The usage line and exit 2 then blocked
+every Bash call, including the `cargo install` that would have fixed it.
+
+- A hook naming a guard the build lacks now **asks** on PreToolUse, saying which
+  build is installed, and exits 0 on other events. The build cannot enforce a
+  guard it does not have; a block also locks out the repair.
+- `claude-guard doctor` lists registered `claude-guard` hooks this build lacks,
+  the commit and branch it was built from, and whether `cargo install`'s record
+  names the same source. `claude-guard --version` prints the stamp;
+  `claude-guard guards` lists the hook subcommands.
+- `skillsync hooks install` skips, and reports as `guard-unsupported`, a template
+  guard the installed binary does not list. `skillsync check` reports registered
+  guards it lacks. A binary too old to answer `guards` is not checked.
+
+Install with `--force` after pulling: cargo skips a path install whose version
+did not change.
+
 Codex uses the same guards under `codex-guard` with `^Bash$` and `^apply_patch$`
 matchers: [`configs/codex-hooks.json`](../configs/codex-hooks.json). Place it at
 `~/.codex/hooks.json`, or let `skillsync hooks install` merge the guard entries

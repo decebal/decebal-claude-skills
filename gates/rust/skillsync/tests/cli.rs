@@ -96,7 +96,11 @@ struct Out {
 }
 
 fn skillsync(fx: &Fixture, args: &[&str]) -> Out {
+    // Guard binaries resolve through the fixture's bin/ only, so the machine's
+    // installed claude-guard never decides a test.
+    let path = format!("{}:/usr/bin:/bin", fx.path("bin").display());
     let output = Command::new(env!("CARGO_BIN_EXE_skillsync"))
+        .env("PATH", path)
         .args(["--repo", fx.repo().to_str().expect("utf8")])
         .args(["--home", fx.home().to_str().expect("utf8")])
         .args(["--cn", "/nonexistent/cn-for-tests"])
@@ -413,4 +417,59 @@ fn skills_install_rerun_links_nothing() {
     let v: Value = serde_json::from_str(again.stdout.trim()).expect("json");
     assert_eq!(v["actions"], Value::Array(vec![]), "{}", again.stdout);
     assert_eq!(v["notices"].as_array().expect("notices").len(), 4);
+}
+
+#[cfg(unix)]
+fn fake_guard_binary(fx: &Fixture, exe: &str, guards: &[&str]) {
+    use std::os::unix::fs::PermissionsExt;
+    let script = format!(
+        "#!/bin/sh\n[ \"$1\" = guards ] && printf '%s\\n' {}\n",
+        guards.join(" ")
+    );
+    fx.write(&format!("bin/{exe}"), &script);
+    let path = fx.path(&format!("bin/{exe}"));
+    fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).expect("chmod");
+}
+
+#[cfg(unix)]
+#[test]
+fn hooks_install_skips_a_guard_the_installed_binary_lacks() {
+    let fx = Fixture::new("unsupported");
+    fx.write("home/.claude/settings.json", r#"{"hooks":{}}"#);
+    fake_guard_binary(&fx, "claude-guard", &["infra-guard", "prompt-number"]);
+
+    let out = skillsync(&fx, &["hooks", "install", "--json"]);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert!(
+        kinds(&out).iter().any(|k| k == "guard-unsupported"),
+        "{}",
+        out.stdout
+    );
+    let settings = read(&fx.home().join(".claude/settings.json"));
+    assert!(settings.contains("claude-guard infra-guard"));
+    assert!(!settings.contains("claude-guard pr-guard"), "{settings}");
+}
+
+#[cfg(unix)]
+#[test]
+fn check_flags_a_registered_guard_the_installed_binary_lacks() {
+    let fx = Fixture::new("registered-unsupported");
+    fx.write(
+        "home/.claude/settings.json",
+        r#"{"hooks":{"PreToolUse":[{"matcher":"Bash","hooks":[{"type":"command","command":"claude-guard release-guard"}]}]}}"#,
+    );
+    fake_guard_binary(
+        &fx,
+        "claude-guard",
+        &["infra-guard", "pr-guard", "prompt-number"],
+    );
+
+    let out = skillsync(&fx, &["check", "--json"]);
+    assert_eq!(out.code, 1, "{}", out.stdout);
+    assert!(out.stdout.contains("release-guard"), "{}", out.stdout);
+    assert!(
+        kinds(&out).iter().any(|k| k == "guard-unsupported"),
+        "{}",
+        out.stdout
+    );
 }
