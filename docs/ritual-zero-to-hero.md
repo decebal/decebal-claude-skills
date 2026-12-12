@@ -18,7 +18,7 @@ Gates sit between steps, and exactly one of them waits on a person: approving th
 ```mermaid
 flowchart LR
     T[Think<br/>brief] --> S[Spec<br/>design + review]
-    S --> G1{{"approved and unchanged?<br/>cos ritual check"}}
+    S --> G1{{"approved and unchanged?<br/>ritual-feedback check"}}
     G1 -- yes --> P[Plan<br/>plan + beads]
     G1 -- no --> S
     P --> B[Build<br/>commits per bead]
@@ -29,7 +29,7 @@ flowchart LR
     G3 -- yes --> SH[Ship<br/>one PR, one commit]
     G3 -- findings --> B
     SH --> RF[Reflect<br/>report, drift]
-    H((person)) -. cos ritual approve .-> G1
+    H((person)) -. approves in Chronis .-> G1
 ```
 
 - **One flow, one epic.** The epic's description carries `ritual-<key>: <value>` lines; the newest
@@ -155,12 +155,13 @@ it, and the ritual checks `claude plugin list` before using it.
 
 ### 3.6 cos (chief of staff)
 
-From the [chief-of-staff-v2 README](https://github.com/decebal/chief-of-staff-v2#install). Needs
+From the [chief-of-staff-v3 README](https://github.com/decebal/chief-of-staff-v3#install). Optional: the
+ritual's hires and `cos flows` use it; approval and its check do not. Needs
 Claude Code logged in, `gh`, Rust and [Task](https://taskfile.dev/installation/)
 (`brew install go-task` on macOS).
 
 ```sh
-git clone https://github.com/decebal/chief-of-staff-v2 ~/src/chief-of-staff-v2
+git clone https://github.com/decebal/chief-of-staff-v3 ~/src/chief-of-staff-v3
 ```
 
 Then, in the clone (`task setup` seeds `context/` and `.chief-of-staff/`, builds, and installs
@@ -172,7 +173,7 @@ cos --version
 cos ritual --help
 ```
 
-Expect `cos 0.3.0` or later and the subcommands `check` and `approve`. `cos flows` needs the
+Expect the subcommand `check`; `cos` writes no approval. `cos flows` needs the
 `tasks` source approved in the workspace profile (set up with the starter kit's
 `START-HERE.md`) and scans `--projects <dir>` (env `COS_PROJECTS`) for repos with `.chronis/`.
 The cos README lists scheduling and opening reports as macOS-only; the ritual commands are plain
@@ -190,7 +191,7 @@ skillsync hooks install
 ```
 
 Check that the hooks are registered (claude-guard does not gate approval: an agent may run
-`cn approve` or `cos ritual approve` when you tell it to):
+`cn approve` when you tell it to):
 
 ```sh
 command -v claude-guard
@@ -255,22 +256,22 @@ cn task edit t-561aed --append-description "ritual-design: docs/adr/0007-share-f
 
 Each edit prints `ok:edited:t-561aed`. Then it names the ADR, its digest and both verdicts,
 and asks whether to approve. Approval is your decision; you answer in the conversation, for
-example "approve the share-flag design", and Claude runs the command:
+example "approve the share-flag design", and Claude runs the commands from the main checkout:
 
 ```sh
-R="$(git rev-parse --path-format=absolute --git-common-dir)/ritual/t-561aed"
-cos ritual approve t-561aed docs/adr/0007-share-flag.md --by "Your Name" --review "$R/design-review-b.md" --yes
+ritual-feedback digest t-561aed      # docs/adr/0007-share-flag.md sha256:<hex>
+cn task edit t-561aed --append-description "ritual-approved: docs/adr/0007-share-flag.md sha256:<hex> by Your Name" --toon
+cn approve t-561aed --toon
+ritual-feedback check t-561aed       # approved: ... exit 0
 ```
 
-It appends `ritual-approved: <path> sha256:<hex> by Your Name`, runs `cn approve`, and Claude
-quotes your instruction in its report. If `cos ritual approve --help` does not list `--yes`,
-Claude updates chief-of-staff-v2 itself; if that fails it takes the path without `cos`: it
-computes `shasum -a 256 <design>`, appends the same line and runs `cn approve t-561aed`.
+The digest is read from the newer of `feat/share-flag` and `origin/feat/share-flag`, the same
+bytes the check reads, and Claude quotes your instruction in its report.
 
 **Plan.** The gate first; before approval it prints `unapproved` and exits 1:
 
 ```sh
-cos ritual check t-561aed
+ritual-feedback check t-561aed
 ```
 
 Exit 0, then it appends the plan to the record (`ritual-plan: record`), with one story for the
@@ -330,7 +331,7 @@ status:done
 confidence, acceptance`, each `## Spec: design review`, `## Plan`, `## Review` and
 `## Reflect: what shipped`, in order.
 
-The bead table and `cos ritual check` printing `unapproved` were observed in a scratch repo when
+The bead table and the gate printing `unapproved` (then from `cos ritual check`) were observed in a scratch repo when
 each step still wrote a file; the descriptions above follow the current layout and were not re-run.
 
 ## 5. Same flow, `ritual-full`
@@ -354,7 +355,7 @@ Ask: "ritual full: hello --share posts the greeting to the configured webhook". 
    the repo root; one may be a hired Goldfish
    (`cos agents spawn --role ritual-goldfish --repo ../hello-share-flag --prompt "Review docs/adr/0007-share-flag.md"`;
    not run for this guide). Findings are resolved in the ADR and both reviews re-run, at most
-   three rounds, until clean on the same digest; then `cos ritual check` and your approval, as in
+   three rounds, until clean on the same digest; then your approval and `ritual-feedback check`, as in
    section 4.
 5. **Plan.** Each sink gets a bead whose done-when is its VERIFY test.
 6. **Build and Review.** `cos agents spawn --role builder` per ready bead; the reviewer runs the
@@ -415,7 +416,7 @@ diff touches only src/format.rs (pure string formatting).`
 
 | Gate | Blocks | Checked by |
 |---|---|---|
-| Spec → Plan | cutting beads | `cos ritual check <epic>` exits 0: approved, and the design's sha256 equals the newest `ritual-approved:` digest |
+| Spec → Plan | cutting beads | `ritual-feedback check <epic>` exits 0: approved, and the design's sha256 equals the newest `ritual-approved:` digest |
 | Build → Review | review | every bead done; the tests ran (a compile, lint or `--no-run` build is not a test run) |
 | Review → Ship | the PR | a fresh-context review that ran the repo's prove-it, newer than the last change, says `clean` |
 | Ship | merge | one PR, one commit, test plan ticked |
@@ -423,17 +424,15 @@ diff touches only src/format.rs (pure string formatting).`
 The approval is what makes the design a decision rather than the author's opinion of its own
 work, so it is the user's. The model:
 
-- an agent runs `cn approve` or `cos ritual approve` only when the user explicitly tells it to
-  approve in the conversation, and quotes that instruction in its report;
+- an agent appends the `ritual-approved:` line and runs `cn approve` only when the user
+  explicitly tells it to approve in the conversation, and quotes that instruction in its report;
 - the skills forbid approval on the agent's own initiative, including to unblock itself, and
   forbid inferring it from silence or a clean review;
-- `cos ritual approve` asks for `yes` on a terminal and refuses when stdin is not one; with
-  `--yes` it skips that prompt, which is why an agent can run it;
 - claude-guard does not deny either command. Nothing in the hook authenticates the instruction.
 
-The limits: an explicit instruction in the conversation is the only check, and `--by` is a name
-the caller types, not an identity. A call hidden behind a variable, `eval` or a script is not
-seen by any hook ([cos ritual docs](https://github.com/decebal/chief-of-staff-v2/blob/main/docs/ritual.md#what-approval-does-and-does-not-stop)).
+The limits: an explicit instruction in the conversation is the only check, and the name in the
+line is typed, not an identity. A call hidden behind a variable, `eval` or a script is not
+seen by any hook ([cos ritual docs](https://github.com/decebal/chief-of-staff-v3/blob/main/docs/ritual.md#what-approval-does-and-does-not-stop)).
 
 ## 7. Per-organisation notes
 
@@ -461,11 +460,11 @@ Build and Ship. The repo's own `CLAUDE.md` wins over it. A fictional example:
 | Symptom | Cause | Fix |
 |---|---|---|
 | `cn show <epic>` says not found in a worktree; `cn list` is empty | each linked worktree has its own untracked `.chronis/` | run `cn` from the main checkout; check `git rev-parse --git-common-dir` and `--git-dir` print the same directory |
-| `cos ritual check` prints `changed since approval` | the design's bytes changed after approval (drift) | back to Spec: new review on the new digest, new `cos ritual approve`. Keep the plan in its own file so planning never edits the design |
-| `cos ritual check` prints `missing design` | no `ritual-design:` line, or the file is not on the flow's branch | commit the design on the branch and append the line |
-| agent reports `cos ritual approve: unknown flag --yes` | cos predates the `--yes` change | the agent updates chief-of-staff-v2 and runs `task setup` itself; if that fails it approves on the no-`cos` path (`ritual-approved:` line, `cn approve`) |
+| `ritual-feedback check` prints `changed since approval` | the design's bytes changed after approval (drift) | back to Spec: new review on the new digest, new approval. Keep the plan in its own file so planning never edits the design |
+| `ritual-feedback check` prints `missing design` | no `ritual-design:` line, or the file is not on the flow's branch | commit the design on the branch and append the line |
+| `ritual-feedback check` prints `diverged` | the local flow branch and `origin/<branch>` each hold commits the other lacks | fast-forward or rebase one onto the other, then check again |
 | agent reports `decide: unavailable (no TYPESAFE_API_KEY …)` | no TypeSafe key on the machine | put the key in `~/.config/typesafe/key`; until then the agent decides on its own judgment and says so |
-| agent did not approve when asked | the instruction was not explicit in the conversation, or the design is not clean | say "approve <design>" in the conversation; the agent checks the review verdict and the digest before running it |
+| agent did not approve when asked | the instruction was not explicit in the conversation, or the design is not clean | say "approve <design>" in the conversation; the agent checks the review verdict and the digest before recording it |
 | you asked for EGM and Claude says it is missing | `claude plugin list` shows no `egm@egm`, or the session started before install | install per the EGM README, start a new session; without it the native path runs |
 | `allstack check` errors `ignore .allstack/ before retaining command evidence` | `.allstack/` is not git-ignored | append `.allstack/` to `info/exclude` under `git rev-parse --git-common-dir` |
 | `allstack check` errors `check requires an absolute executable path` | argv starts with a bare name | pass the path `command -v <tool>` prints |
@@ -491,4 +490,4 @@ Build and Ship. The repo's own `CLAUDE.md` wins over it. A fictional example:
 
 Further reading: [ritual](../skills/ritual/SKILL.md), [ritual-full](../skills/ritual-full/SKILL.md),
 [semantic-isa](../skills/semantic-isa/SKILL.md), [EGM getting started](https://github.com/google/elephant-goldfish-model/blob/main/docs/getting_started.md),
-[cos ritual flows](https://github.com/decebal/chief-of-staff-v2/blob/main/docs/ritual.md).
+[cos ritual flows](https://github.com/decebal/chief-of-staff-v3/blob/main/docs/ritual.md).

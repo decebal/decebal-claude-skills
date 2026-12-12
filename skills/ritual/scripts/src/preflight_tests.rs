@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use std::fs;
-use std::os::unix::fs::PermissionsExt;
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
 use crate::preflight::{self, Env, Options, Ran, Report, Runner, Source, Status};
@@ -43,9 +44,19 @@ struct Machine {
     bin: PathBuf,
 }
 
-fn write_exe(path: &Path, body: &str) {
-    fs::write(path, body).unwrap();
-    fs::set_permissions(path, fs::Permissions::from_mode(0o755)).unwrap();
+/// Writes an executable stand-in from a short-lived `sh`, never from this process.
+/// A sibling test thread that forks while this process holds a write fd on the file
+/// keeps that fd until its exec, and Linux then refuses to exec the stand-in with
+/// ETXTBSY; renaming into place does not help, since the inode stays the same.
+pub(crate) fn write_exe(path: &Path, body: &str) {
+    let mut sh = Command::new("/bin/sh")
+        .args(["-c", "cat > \"$1\" && chmod 755 \"$1\"", "sh"])
+        .arg(path)
+        .stdin(Stdio::piped())
+        .spawn()
+        .unwrap();
+    sh.stdin.take().unwrap().write_all(body.as_bytes()).unwrap();
+    assert!(sh.wait().unwrap().success(), "write {}", path.display());
 }
 
 fn machine() -> Machine {

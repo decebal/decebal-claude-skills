@@ -1,3 +1,4 @@
+mod approval;
 mod cases;
 mod decide;
 mod evaluate;
@@ -8,6 +9,8 @@ mod schedule;
 mod store;
 mod weekly;
 
+#[cfg(test)]
+mod approval_tests;
 #[cfg(test)]
 mod cases_tests;
 #[cfg(test)]
@@ -140,6 +143,33 @@ enum Cmd {
     },
     /// Check the tools a ritual flow needs; spawning checks are cached per binary.
     Preflight(PreflightArgs),
+    /// Exit 0 when the epic is approved and its design is unchanged since approval.
+    Check {
+        /// The flow's Chronis epic id.
+        epic: String,
+        #[command(flatten)]
+        at: ApprovalArgs,
+    },
+    /// Print `<design> sha256:<hex>`: the digest check compares, for the ritual-approved line.
+    Digest {
+        /// The flow's Chronis epic id.
+        epic: String,
+        /// The design to digest. Default: the epic's ritual-design line.
+        #[arg(long)]
+        design: Option<String>,
+        #[command(flatten)]
+        at: ApprovalArgs,
+    },
+}
+
+#[derive(clap::Args)]
+struct ApprovalArgs {
+    /// The repo holding the epic's .chronis/ store. Default: the main checkout of the
+    /// current directory.
+    #[arg(long)]
+    repo: Option<PathBuf>,
+    #[arg(long, default_value = "cn")]
+    cn: PathBuf,
 }
 
 #[derive(clap::Args)]
@@ -251,6 +281,38 @@ fn weekly_options(args: &WeeklyArgs, store: PathBuf) -> Result<weekly::Options, 
         start_weekday: args.start_weekday,
         start_hour: args.start_hour,
     })
+}
+
+fn approval_ctx(at: &ApprovalArgs) -> Result<approval::Ctx, String> {
+    let repo = match &at.repo {
+        Some(r) => absolute(r.clone())?,
+        None => {
+            let cwd = std::env::current_dir().map_err(|e| e.to_string())?;
+            preflight::repo_dirs(&cwd)
+                .map(|(_, main)| main)
+                .ok_or("not in a git repository; pass --repo")?
+        }
+    };
+    Ok(approval::Ctx::new(
+        repo,
+        at.cn.clone(),
+        std::time::Instant::now() + approval::BUDGET,
+    ))
+}
+
+/// The verdict line and whether the approval holds.
+fn check_cmd(epic: &str, at: &ApprovalArgs) -> Result<(String, bool), String> {
+    let verdict = approval::check(&mut approval_ctx(at)?, epic)?;
+    let mut text = verdict.describe();
+    if matches!(
+        verdict,
+        approval::Verdict::Unapproved | approval::Verdict::Changed { .. }
+    ) {
+        text.push_str(
+            "\napproval is made in Chronis, on the owner's explicit instruction: the ritual skill's Approve step",
+        );
+    }
+    Ok((text, verdict.ok()))
 }
 
 /// The text to print and whether every hard row passed.
@@ -453,7 +515,13 @@ fn run(cli: Cli) -> Result<String, String> {
                 path.display()
             ))
         }
-        Cmd::Preflight(_) => Err("preflight is dispatched from main".into()),
+        Cmd::Digest { epic, design, at } => {
+            let (design, digest, source) =
+                approval::digest(&mut approval_ctx(&at)?, &epic, design.as_deref())?;
+            eprintln!("read from {}", source.describe());
+            Ok(format!("{design} sha256:{digest}"))
+        }
+        Cmd::Preflight(_) | Cmd::Check { .. } => Err("dispatched from main".into()),
     }
 }
 
@@ -464,6 +532,7 @@ fn main() -> ExitCode {
             Err("--store does not apply to preflight; pass --cache".into())
         }
         Cmd::Preflight(args) => preflight_cmd(args),
+        Cmd::Check { epic, at } => check_cmd(epic, at),
         _ => run(cli).map(|out| (out, true)),
     };
     match result {

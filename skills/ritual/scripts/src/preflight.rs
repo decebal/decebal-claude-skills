@@ -42,7 +42,7 @@ const COS: Probe = Probe {
     id: "cos",
     bin: "cos",
     args: &["ritual", "check", "--help"],
-    install: "clone decebal/chief-of-staff-v2, run task setup in it",
+    install: "clone decebal/chief-of-staff-v3, run task setup in it",
 };
 
 pub const PROBES: [&str; 4] = [CN.id, ALLSTACK.id, GRAPHIFY.id, COS.id];
