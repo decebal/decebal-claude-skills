@@ -9,12 +9,12 @@ Never edit the approved ADR to add the plan: any change to its bytes reads as
 ## Gate first
 
 ```bash
-cos ritual check <epic>
+ritual-feedback check <epic>     # from any checkout of the repo; --repo <main-checkout> otherwise
 ```
 
 Exit 0 means approved and unchanged. `unapproved`, `changed since approval` or `missing design`
-means go back to Spec. Without `cos`, compare `git show <branch>:<design> | shasum -a 256` with the
-epic's newest `ritual-approved:` digest and confirm `cn show <epic>` reports it approved.
+means go back to Spec. `diverged` means the local branch and `origin/<branch>` each hold commits
+the other lacks: reconcile them and check again.
 
 ## Questions
 

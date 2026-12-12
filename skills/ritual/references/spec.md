@@ -17,9 +17,7 @@ cn task edit <epic> --append-description "ritual-branch: <type>/<slug>" --toon  
 
 Use the repo's branch rule (a ticket key, see the org's notes in `repo-notes.md`). Commit the ADR
 there as you draft it: a hired reviewer's worktree is cut from the branch, so it reads the
-committed copy. Approval is the exception — `cos ritual approve` reads the design from the main
-checkout's working tree, not from the branch, so the ADR has to be put there first; see
-[Approve](#approve).
+committed copy. Approval digests the same committed copy; see [Approve](#approve).
 
 ## Draft (the Elephant)
 
@@ -73,9 +71,9 @@ future replacement for the two agents; the ritual does not use it yet.
 If no fresh context can start, stop: do not review in the author's context.
 
 Each review is written to the flow's scratch directory, `<git common dir>/ritual/<epic>/`, which
-git never tracks, then appended to the flow record. The scratch file exists only so
-`cos ritual approve --review` has a file to read. Shell state does not carry between commands, so
-every snippet here sets `R` itself:
+git never tracks, then appended to the flow record. The scratch file is what the Approve step
+reads the review's front matter from. Shell state does not carry between commands, so every
+snippet here sets `R` itself:
 
 ```bash
 R="$(git rev-parse --path-format=absolute --git-common-dir)/ritual/<epic>"
@@ -112,58 +110,51 @@ clean review needs new reviews.
 
 ## Approve
 
-The approval is the user's decision; running the command is your job. Ask in conversation: name
-the ADR, its digest and both clean reviews, and ask whether to approve. Never hand the user
-the command. When they tell you to approve, run it yourself and quote their instruction in your
-report:
+The approval is the user's decision; recording it is your job. An approval is made in Chronis:
+a `ritual-approved:` line on the epic plus `cn approve`. Run every command from the main checkout
+(`<main-checkout>`, the one holding `.chronis/`); the design stays on the flow's branch and is
+never copied out.
 
-```bash
-R="$(git rev-parse --path-format=absolute --git-common-dir)/ritual/<epic>"
-cos ritual approve <epic> docs/adr/NNNN-<slug>.md --by "<name>" \
-  --review "$R/design-review-b.md" --yes
-```
+1. **Digest the design** as the check will read it, from the newer of the local branch and
+   `origin/<branch>` (the working tree only when neither exists):
 
-`--review` takes the later of the two clean reviews; both are on the record. Run
-`cos ritual approve --help` first: if it does not list `--yes`, update `cos` yourself
-(`git pull` in the chief-of-staff-v2 checkout, then `task setup`), and if that fails take the
-no-`cos` path below. Never run the command without `--yes`: it waits for a terminal answer nobody
-gives. Never approve on your own initiative, never infer approval from silence or from a clean
-review, and never approve to unblock yourself.
+   ```bash
+   cd <main-checkout>
+   ritual-feedback digest <epic>          # prints: docs/adr/NNNN-<slug>.md sha256:<hex>
+   ```
 
-It refuses unless the review names this design, its `design-sha256` matches the design's current
-digest and its verdict is `clean`. Without `--yes` it asks for confirmation and refuses without a
-terminal. Then it appends `ritual-approved: <path> sha256:<digest> by <name>` to the epic and runs
-`cn approve <epic>`. `--without-review` replaces `--review` for designs too small to review, and
-says so in the line it writes. `--by` is a name the caller types, not a verified identity.
+   `diverged` means the local branch and `origin/<branch>` each hold commits the other lacks:
+   reconcile them, then digest again. `missing design` means the ADR is not committed on the
+   branch the epic names.
+2. **Check the reviews.** Each scratch review's front matter names this design, its
+   `design-sha256` equals the digest and its `verdict` is `clean`:
 
-Without `cos`, once the user tells you to approve, you compute `shasum -a 256 <design>`, append
-the same line with `cn task edit <epic> --append-description`, and run `cn approve <epic>`.
+   ```bash
+   R="$(git rev-parse --path-format=absolute --git-common-dir)/ritual/<epic>"
+   head -5 "$R/design-review-a.md" "$R/design-review-b.md"
+   ```
 
-### The design is on the branch; the epic is in the main checkout
+3. **Ask.** Name the ADR, its digest and both clean reviews, and ask whether to approve. Never
+   hand the user the commands. Never approve on your own initiative, never infer approval from
+   silence or from a clean review, and never approve to unblock yourself.
+4. **Record it**, only when the user tells you to approve, quoting their instruction in your
+   report. `<name>` is the approver's name and is never empty:
 
-`cos ritual approve` resolves `<DESIGN>` (and each `--review`) against `--repo` — the checkout that
-holds the epic's `.chronis`, defaulting to the main checkout of the current directory — not the
-worktree the design was committed in. The flow's design is committed on the worktree branch (see
-[The branch](#the-branch)) while the main checkout sits on the trunk, so that file is not in the
-main checkout's working tree and approve cannot find it. A 2026-11-18 flow lost time to exactly
-this: approval only went through after the design was copied into the main checkout by hand.
+   ```bash
+   cn task edit <epic> --append-description "ritual-approved: docs/adr/NNNN-<slug>.md sha256:<hex> by <name>" --toon
+   cn approve <epic> --toon
+   ```
 
-Point `--repo` at the main checkout (the default) and materialize the committed ADR there from the
-branch first, then remove it. The review is already outside both trees, in `$R`:
+   If a review is missing, names another digest or is not clean, record nothing unless the user
+   then tells you to approve without a clean review; only then end the line with
+   ` without review`. If `cn approve` fails after the line was appended, run it again without
+   appending a second line.
+5. **Verify:** `ritual-feedback check <epic>` exits 0 and prints `approved`. Then
+   `rm -r "$R"`; the record holds both reviews.
 
-```bash
-R="$(git -C <main-checkout> rev-parse --path-format=absolute --git-common-dir)/ritual/<epic>"
-git -C <main-checkout> show <branch>:docs/adr/NNNN-<slug>.md \
-  > <main-checkout>/docs/adr/NNNN-<slug>.md
-cos ritual approve <epic> docs/adr/NNNN-<slug>.md --by "<name>" \
-  --review "$R/design-review-b.md" --yes
-rm <main-checkout>/docs/adr/NNNN-<slug>.md
-rm -r "$R"                                                      # the record holds both reviews
-```
-
-`--repo <worktree>` does not help: `.chronis` is per-checkout, so the epic lives in the main
-checkout's store, not the worktree's. The no-`cos` path above avoids the copy entirely — only the
-digest string crosses: compute `shasum -a 256 <design>` in the worktree, then append the
-`ritual-approved:` line and run `cn approve <epic>` against the main checkout's `.chronis`.
+The name is typed, not a verified identity: anyone with shell access can write the line and run
+`cn approve`, and `check` verifies the design's digest, not who approved it. `cos ritual check
+<epic>` is an optional equivalent; it reads only the local branch, so a stale local branch reports
+`changed since approval` where `ritual-feedback check` reads the newer origin tip.
 
 Then the next step is Plan ([plan.md](plan.md)).

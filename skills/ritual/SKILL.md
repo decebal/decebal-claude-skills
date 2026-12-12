@@ -7,7 +7,7 @@ description: "The one flow from an idea to a shipped change: Think, Spec, Plan, 
 
 One flow for planned work. A flow is one Chronis epic; every step hands the next one its output,
 and the epic's description holds or names each one. `cos`
-([chief-of-staff](https://github.com/decebal/chief-of-staff-v2), optional) reads every flow on
+([chief-of-staff](https://github.com/decebal/chief-of-staff-v3), optional) reads every flow on
 the machine and shows which step it is in (`cos flows`); every step also works without it.
 
 This skill routes. It names the step, loads that step's reference, and stops at each gate.
@@ -97,7 +97,7 @@ EOF
 | Step | Writes | Names it on the epic as |
 |---|---|---|
 | Think | the epic; the brief on the flow record | `ritual-record: <record>`, `ritual-brief: record` |
-| Spec | the flow's branch; the ADR committed on it; testing, confidence, acceptance and two design reviews on the record | `ritual-branch: <branch>`, `ritual-design: docs/adr/NNNN-<slug>.md`, then `ritual-approved: …` (written by `cos ritual approve`, on the user's decision) |
+| Spec | the flow's branch; the ADR committed on it; testing, confidence, acceptance and two design reviews on the record | `ritual-branch: <branch>`, `ritual-design: docs/adr/NNNN-<slug>.md`, then `ritual-approved: …` (appended in the Approve step, on the user's decision) |
 | Plan | the plan (gates, testing trophy) on the record; beads under the epic | `ritual-plan: record` |
 | Build | commits on the branch, the product-doc edit among them | the beads, closed with a reason |
 | Review | the prove-it verdict as a review on the PR, or on the record; a forged `prove-it` skill when the repo had none | `ritual-review: <PR URL or record> clean` or `… findings` |
@@ -113,11 +113,12 @@ beads alone. The ADR gets its line in the ADR index in the same commit.
 
 ## The gates
 
-- **Spec → Plan:** `cos ritual check <epic>` exits 0. Without `cos`, the epic shows `approved`
-  in `cn show` and the design is unchanged since its `ritual-approved:` digest. Never cut beads
-  for an unapproved design. The approval is the user's decision: run `cos ritual approve` (or
-  `cn approve` without `cos`) only when the user explicitly tells you to approve in this
-  conversation, quote that instruction in your report, and never approve on your own initiative.
+- **Spec → Plan:** `ritual-feedback check <epic>` exits 0: the epic is approved in Chronis and
+  the design is unchanged since its `ritual-approved:` digest. Never cut beads for an unapproved
+  design. The approval is the user's decision: append the `ritual-approved:` line and run
+  `cn approve` ([spec.md](references/spec.md#approve)) only when the user explicitly tells you to
+  approve in this conversation, quote that instruction in your report, and never approve on your
+  own initiative.
 - **Build → Review:** every bead done, and the repo's tests ran. A compile, a lint or a
   `--no-run` build is not a test run. Each gate runs as an `allstack check` receipt, or under
   `timeout -k 15 300` without allstack.
@@ -142,7 +143,7 @@ Record one event at each of these moments, with `--skill ritual-full` when that 
 | When | `--kind` |
 |---|---|
 | a step hands over its file | `step_done` |
-| a gate refuses: `cos ritual check`, a test run, a review with findings | `gate_failed` |
+| a gate refuses: `ritual-feedback check`, a test run, a review with findings | `gate_failed` |
 | work is redone because a step's output was wrong | `rework` |
 | the user corrects you | `correction` |
 | Reflect finds the code and the design apart | `drift` |
@@ -225,8 +226,8 @@ describes, and read it before Build or Ship.
   and its flow record.
 - **Chronis is local unless synced.** The flow record is the only copy of the flow's history; run
   `cn sync` where the repo has a remote Core, and never delete `.chronis/` to tidy a checkout.
-- `cos ritual check` and `cos ritual approve` find the epic's store from a worktree too: `--repo`
-  defaults to the main checkout.
+- `ritual-feedback check` and `ritual-feedback digest` find the epic's store from a worktree
+  too: `--repo` defaults to the main checkout.
 
 ## cos roles
 

@@ -16,8 +16,8 @@ Zero to hero, with install and a worked example:
 
 Never give the user a command, a slash command or an install step to run, and never wait for a
 file the user is meant to produce. Every command here and in [ritual](../ritual/SKILL.md) is
-yours: installs, `cn init`, EGM skills (read the skill file and follow it), `cn approve`,
-`cos ritual approve --yes`. A step that needs the user needs a decision from them, asked in
+yours: installs, `cn init`, EGM skills (read the skill file and follow it), the approval's
+`cn task edit` and `cn approve`. A step that needs the user needs a decision from them, asked in
 conversation, never an action.
 
 ## Decisions: TypeSafe first, the user last
@@ -100,7 +100,7 @@ install fails, with the command and its error:
 | claude-guard | hard | `command -v claude-guard` finds it (it has no `--help`; with no subcommand it prints usage and exits 2); `~/.claude/settings.json` registers `claude-guard infra-guard` and `claude-guard bash-hygiene` | `cargo install --path gates/rust/claude-guard`, then `skillsync hooks install` |
 | skills | hard | `pr-proof`, `systematic-debugging`, `forge-prove-it` under `~/.claude/skills/` | `cp -R skills/<name> ~/.claude/skills/<name>` |
 | ritual-feedback | hard | the preflight runs at all (it is this binary) | `cargo install --locked --git https://github.com/decebal/decebal-claude-skills ritual-feedback` |
-| cos | soft | `cos ritual check --help` exits 0; when the install fails, hires become fresh subagents and approval takes the no-`cos` path in [spec.md](../ritual/references/spec.md#approve) | clone `decebal/chief-of-staff-v2`, run `task setup` in it |
+| cos | soft | `cos ritual check --help` exits 0; only hires need it, and when the install fails they become fresh subagents. Approval and its check never need `cos` ([spec.md](../ritual/references/spec.md#approve)) | clone `decebal/chief-of-staff-v3`, run `task setup` in it |
 | TypeSafe | soft | `$TYPESAFE_API_KEY` is set or `~/.config/typesafe/key` is non-empty; never print the key | none you can run: a key is a credential. Report it missing once; decisions fall back to your own judgment |
 
 Report the preflight's line plus the TypeSafe row: `preflight: cn ok · allstack ok · semantic-isa ok · graphify ok · claude-guard ok · skills ok · feedback ok · cos ok · 4 cached, 0 checked · typesafe ok`,
@@ -111,7 +111,7 @@ with `installed` where you installed it and `failed (<command>: <error>)` where 
 | Step | On by default | Hands over (in addition to ritual's) |
 |---|---|---|
 | Think | brief in conversation; `allstack recall` on the idea's topic; `graphify query` on the modules the idea touches | recall hits and graph nodes cited in the brief on the flow record |
-| Spec | native draft; a **Semantic ISA** section; two fresh-context reviewer agents; `cos ritual check` when `cos` is installed | ADR with ISA section; two reviews on the record |
+| Spec | native draft; a **Semantic ISA** section; two fresh-context reviewer agents; `ritual-feedback check` after approval | ADR with ISA section; two reviews on the record |
 | Plan | one bead per ISA sink whose done-when is its VERIFY test; graph read back ([graph.md](../ritual/references/graph.md)) | the record's plan with the ISA test matrix as trophy rows |
 | Build | `cos agents spawn --role builder` (or a fresh subagent) per ready bead, own worktree; gates as `allstack check` receipts; claude-guard hooks on | ISA matrix rows as real tests |
 | Review | a fresh-context reviewer runs the repo's prove-it, forged first if missing ([review.md](../ritual/references/review.md)); sink-to-VERIFY check | review on the PR naming each sink's VERIFY at file:line |
@@ -149,12 +149,11 @@ Two reviewer agents, each spawned in a fresh context with only the ADR path, the
 review), never see each other's output. Each writes its own review with a `verdict:` line to
 the flow's untracked scratch directory and appends it to the flow record (format and paths in
 [spec.md](../ritual/references/spec.md)); a hired `ritual-goldfish` may be one of the two.
-Approval needs both clean against the same ADR digest; point the approval (`cos ritual approve
---review`, or the `ritual-approved:` line without `cos`) at the later one.
+Approval needs both clean against the digest `ritual-feedback digest <epic>` prints.
 
 The approval is the user's, asked in conversation: name the design, its digest and both
-verdicts, and ask whether to approve. On their yes, run `cos ritual approve … --yes` yourself and
-quote their instruction in your report ([spec.md](../ritual/references/spec.md#approve)). Agents
+verdicts, and ask whether to approve. On their yes, append the `ritual-approved:` line, run
+`cn approve` and `ritual-feedback check <epic>` yourself, and quote their instruction in your report ([spec.md](../ritual/references/spec.md#approve)). Agents
 never approve on their own initiative, and never on a Jev answer.
 
 ## Spec: review rounds converge in three

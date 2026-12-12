@@ -16,7 +16,8 @@ the Codex skills live in [decebal-codex-skills](https://github.com/decebal/deceb
 | GitHub CLI | [cli.github.com](https://cli.github.com), then `gh auth login` | `gh auth status` |
 | Chronis `cn` | `cargo install chronis`, then `cn init --toon` once per repo, in its main checkout | `cn --help` exits 0; `.chronis/` in the main checkout |
 | allstack | clone [all-source-os/allstack](https://github.com/all-source-os/allstack), then `cargo install --path . --locked` in it | `allstack doctor` exits 0 and prints `"executables_ready": true` (`setup_ready: false` is fine: the ritual never runs `allstack init`) |
-| cos (soft) | clone [chief-of-staff-v2](https://github.com/decebal/chief-of-staff-v2), then `task setup` in it (needs [Task](https://taskfile.dev/installation/)) | `cos ritual check --help` exits 0; `cos ritual approve --help` lists `--yes`. Missing is reported, not blocking |
+| ritual-feedback | `cargo install --locked --git https://github.com/decebal/decebal-claude-skills ritual-feedback` | `ritual-feedback check --help` exits 0 |
+| cos (soft) | clone [chief-of-staff-v3](https://github.com/decebal/chief-of-staff-v3), then `task setup` in it (needs [Task](https://taskfile.dev/installation/)) | `cos ritual check --help` exits 0. Only hires use it; missing is reported, not blocking |
 | uv | [docs.astral.sh/uv](https://docs.astral.sh/uv/) | `uv --version` |
 | graphify | `uv tool install graphifyy` | `graphify --help` exits 0 (126 with `bad interpreter` means reinstall); `graphify-out/` in the repo, built with `/graphify .` |
 
@@ -28,10 +29,10 @@ Claude Code `claude plugin marketplace add google/elephant-goldfish-model`, then
 `claude plugin install egm@egm` (check: `claude plugin list` shows it enabled); Codex per EGM's
 `docs/codex.md`. The ritual checks the plugin is present before following an EGM skill.
 
-`cos ritual approve --yes` is what lets an agent record an approval the user told it to make.
-It arrives with [chief-of-staff-v2#23](https://github.com/decebal/chief-of-staff-v2/pull/23).
-Without it, the agent approves on the no-`cos` path: it appends the `ritual-approved:` line and
-runs `cn approve` itself.
+An approval needs only `cn` and `ritual-feedback`: on the user's instruction the agent appends
+the `ritual-approved:` line with the digest `ritual-feedback digest <epic>` prints, runs
+`cn approve`, and confirms with `ritual-feedback check <epic>`
+([spec.md](../skills/ritual/references/spec.md#approve)).
 
 **TypeSafe (soft).** `ritual-feedback decide` answers the flow's in-flow decisions with TypeSafe
 Jev. It reads `$TYPESAFE_API_KEY`, else `~/.config/typesafe/key`. Without a key the agent decides
@@ -47,8 +48,7 @@ on its own judgment and reports `decide: unavailable`.
 | graphify skill | `graphify install` | `/graphify` is listed in Claude Code |
 
 claude-guard has no `--help`: run without a subcommand it prints its usage and exits 2. A build
-older than #97 still denies `cn approve` and `cos ritual approve`, and with them the
-`cos ritual approve --help` probe the agent runs before approving; rebuild from `main`.
+older than #97 still denies `cn approve`; rebuild from `main`.
 
 ## Codex
 
@@ -74,7 +74,8 @@ Checked on the maintainer's macOS machine with the commands above.
 | EGM | ok: `egm@egm` 0.1.1 enabled | ok: `egm@egm` enabled in `~/.codex/config.toml` |
 | graphify | ok | binary ok; per-repo `graphify codex install` not checked |
 | Guard hooks | registered (2 hooks), but the binary predates #97 and denies approval | `codex-guard` hooks registered in `~/.codex/hooks.json` |
-| cos | `cos ritual` ok; `--yes` not installed (#23 open) | same binary |
+| cos | `cos ritual` ok | same binary |
 
-Two steps remain before an agent can approve a design the user told it to: merge
-chief-of-staff-v2#23 and reinstall `cos`, and rebuild claude-guard from `main`.
+Approval has since moved to `cn` plus `ritual-feedback check`; `cos` is not on its path. One step
+remained on this machine before an agent could approve a design the user told it to: rebuild
+claude-guard from `main`.
