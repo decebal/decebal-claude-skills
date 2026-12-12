@@ -7,10 +7,14 @@
 //! killed at the one-hour cap while other sessions' builds held the load at 66.
 //! Only new work is held back; builds already running finish.
 //!
+//! A push is held only from the frozen checkout (the file's `checkout`): other
+//! repos' pushes start no build here, and holding them stalled every session
+//! for the length of the run. A freeze that names no checkout holds every push.
+//!
 //! The file names its expiry, so one a crashed coordinator left behind stops
 //! blocking on its own. A missing, unreadable or expired file allows.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use serde_json::Value;
@@ -19,12 +23,17 @@ use crate::hook;
 
 pub fn run(payload: &Value) -> ! {
     let command = hook::str_at(payload, &["tool_input", "command"]);
+    let cwd = match hook::str_at(payload, &["cwd"]) {
+        "" => std::env::current_dir().unwrap_or_default(),
+        dir => PathBuf::from(dir),
+    };
     let Some(freeze) = read(&freeze_file()) else {
         hook::allow()
     };
     let now = now_secs();
     if freeze.expires_at > now {
-        if let Some(what) = held(command) {
+        let frozen = Some(Path::new(&freeze.checkout)).filter(|p| !p.as_os_str().is_empty());
+        if let Some(what) = held(command, &cwd, frozen) {
             hook::deny(&reason(&freeze, &what, now));
         }
     }
@@ -34,6 +43,7 @@ pub fn run(payload: &Value) -> ! {
 #[derive(Debug, PartialEq)]
 pub(crate) struct Freeze {
     pub holder: String,
+    pub checkout: String,
     pub sha: String,
     pub expires_at: u64,
 }
@@ -42,6 +52,7 @@ pub(crate) fn parse(text: &str) -> Option<Freeze> {
     let v: Value = serde_json::from_str(text).ok()?;
     Some(Freeze {
         holder: hook::str_at(&v, &["holder"]).to_owned(),
+        checkout: hook::str_at(&v, &["checkout"]).to_owned(),
         sha: hook::str_at(&v, &["sha"]).to_owned(),
         expires_at: v.get("expires_at")?.as_u64()?,
     })
@@ -92,11 +103,91 @@ const GIT_VALUE_FLAGS: &[&str] = &["-C", "-c", "--git-dir", "--work-tree", "--na
 const CARGO_VALUE_FLAGS: &[&str] = &["-C", "-Z", "--config", "--color"];
 const BUN_VALUE_FLAGS: &[&str] = &["--cwd", "--config", "-c"];
 
-/// What the command would start that the freeze holds back, if anything.
-pub(crate) fn held(command: &str) -> Option<String> {
-    segments(&without_heredocs(command))
-        .iter()
-        .find_map(|words| held_segment(words))
+/// What the command, run in `cwd`, would start that the freeze holds back, if
+/// anything. A `git push` is held only when its repo is the `frozen` checkout,
+/// or when either cannot be resolved.
+pub(crate) fn held(command: &str, cwd: &Path, frozen: Option<&Path>) -> Option<String> {
+    let frozen = frozen.map(|f| checkout_of(f).unwrap_or_else(|| f.to_path_buf()));
+    let mut dir = cwd.to_path_buf();
+    for words in segments(&without_heredocs(command)) {
+        if let [cd, to] = words.as_slice() {
+            if cd == "cd" {
+                dir = dir.join(expand_home(to));
+                continue;
+            }
+        }
+        let Some((what, git_args)) = held_segment(&words) else {
+            continue;
+        };
+        let elsewhere = what == "git push"
+            && frozen.as_ref().is_some_and(|frozen| {
+                checkout_of(&git_repo(git_args, &dir)).is_some_and(|repo| &repo != frozen)
+            });
+        if !elsewhere {
+            return Some(what);
+        }
+    }
+    None
+}
+
+fn expand_home(path: &str) -> PathBuf {
+    match path.strip_prefix('~') {
+        Some(rest) if rest.is_empty() || rest.starts_with('/') => {
+            let home = std::env::var_os("HOME").map_or_else(PathBuf::new, PathBuf::from);
+            home.join(rest.trim_start_matches('/'))
+        }
+        _ => PathBuf::from(path),
+    }
+}
+
+/// The directory git acts on: `--work-tree`, else `--git-dir` (its parent when
+/// it is a `.git`), else the cwd after any `-C`.
+fn git_repo(args: &[String], cwd: &Path) -> PathBuf {
+    let mut dir = cwd.to_path_buf();
+    let (mut git_dir, mut work_tree) = (None, None);
+    let mut i = 0;
+    while let Some(word) = args.get(i) {
+        let (flag, inline) = match word.split_once('=') {
+            Some((flag, value)) if flag.starts_with("--") => (flag, Some(value.to_owned())),
+            _ => (word.as_str(), None),
+        };
+        if !GIT_VALUE_FLAGS.contains(&flag) {
+            if !word.starts_with('-') {
+                break;
+            }
+            i += 1;
+            continue;
+        }
+        let value = match inline {
+            Some(value) => value,
+            None => {
+                i += 1;
+                args.get(i).cloned().unwrap_or_default()
+            }
+        };
+        i += 1;
+        let path = dir.join(expand_home(&value));
+        match flag {
+            "-C" => dir = path,
+            "--git-dir" => git_dir = Some(path),
+            "--work-tree" => work_tree = Some(path),
+            _ => {}
+        }
+    }
+    let from_git_dir = git_dir.map(|g| match g.file_name() {
+        Some(name) if name == ".git" => g.parent().map_or(g.clone(), Path::to_path_buf),
+        _ => g,
+    });
+    work_tree.or(from_git_dir).unwrap_or(dir)
+}
+
+/// The checkout holding `path`: the nearest ancestor with a `.git`, after
+/// symlinks resolve. `None` when the path does not exist or is in no checkout.
+fn checkout_of(path: &Path) -> Option<PathBuf> {
+    let path = path.canonicalize().ok()?;
+    path.ancestors()
+        .find(|dir| dir.join(".git").exists())
+        .map(Path::to_path_buf)
 }
 
 /// Drops heredoc bodies: their lines are data, not commands.
@@ -176,7 +267,8 @@ fn segments(command: &str) -> Vec<Vec<String>> {
     all
 }
 
-fn held_segment(words: &[String]) -> Option<String> {
+/// What the segment would start, and the arguments of its program.
+fn held_segment(words: &[String]) -> Option<(String, &[String])> {
     let mut rest = words;
     while let Some((first, tail)) = rest.split_first() {
         let program = first.rsplit('/').next().unwrap_or(first);
@@ -193,7 +285,7 @@ fn held_segment(words: &[String]) -> Option<String> {
         } else if program == "timeout" || program == "gtimeout" {
             rest = skip_timeout_args(tail);
         } else {
-            return classify(program, tail);
+            return classify(program, tail).map(|what| (what, tail));
         }
     }
     None
