@@ -226,9 +226,13 @@ pub fn is_mutating(text: &str) -> bool {
     cached(HOOK_MUTATE_RE).is_match(text)
 }
 
-/// A mutation with `--all` / `-a`: wide blast radius, worth a prompt.
+/// A mutation with `--all`, `--all-namespaces` or `-A`: wide blast radius,
+/// worth a prompt.
+///
+/// `text` must keep its case. Lowercase `-a` usually takes a value (`fly -a
+/// <app>`, `shasum -a 256`) and narrows the command instead of widening it.
 pub fn is_broad(text: &str) -> bool {
-    cached(r"(\-\-all( |$)| -a( |$))").is_match(text)
+    cached(r"(--all(-namespaces)?( |$)| -A( |$))").is_match(text)
 }
 
 #[cfg(test)]

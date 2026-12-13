@@ -119,6 +119,20 @@ fn assert_silent(d: Decision, case: &str) {
 }
 
 #[test]
+fn breadth_reads_flag_case() {
+    let lab = Lab::new();
+    for cmd in [
+        "fly volumes snapshots create vol_1 -a ledger-core; fly volumes snapshots create vol_2 -a other-core",
+        "cmp a.conf deploy/nginx.web.conf; shasum -a 256 a.conf deploy/nginx.web.conf",
+        "fly machines start 3d8d -a ledger-api",
+    ] {
+        assert_silent(lab.decide(cmd), cmd);
+    }
+    assert_ask(lab.decide("kubectl delete pods -A"), "kubectl -A");
+    assert_ask(lab.decide("acme jobs delete --all"), "--all");
+}
+
+#[test]
 fn literal_layer() {
     let lab = Lab::new();
     assert_deny(lab.decide("gcloud run deploy web-cdn"), "gcloud run deploy");

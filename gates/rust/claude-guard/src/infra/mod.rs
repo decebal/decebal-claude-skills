@@ -197,7 +197,7 @@ pub fn decide(payload: &Value) -> Decision {
                 "mutating command touches PROD — state blast radius + rollback, then confirm"
                     .into(),
             );
-        } else if classify::is_broad(&scan) {
+        } else if classify::is_broad(&skeleton(cmd)) {
             ask_reason = Some("mutation with --all / -A — wide blast radius; confirm scope".into());
         }
     }

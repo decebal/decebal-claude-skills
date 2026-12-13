@@ -180,6 +180,15 @@ fn the_hook_mutation_test_is_not_the_scan_one() {
 #[test]
 fn breadth_is_detected_on_a_flag_boundary() {
     assert!(is_broad("gcloud run services delete --all"));
-    assert!(is_broad("kubectl delete pods -a"));
+    assert!(is_broad("kubectl delete pods -A"));
+    assert!(is_broad("kubectl delete pods --all-namespaces"));
     assert!(!is_broad("gcloud run deploy --allow-unauthenticated"));
+}
+
+#[test]
+fn lowercase_dash_a_with_a_value_is_not_breadth() {
+    assert!(!is_broad("fly volumes snapshots create vol_1 -a app-core"));
+    assert!(!is_broad("fly machines list -a app-web"));
+    assert!(!is_broad("shasum -a 256 deploy/nginx.web.conf"));
+    assert!(!is_broad("kubectl delete pods -a"));
 }
