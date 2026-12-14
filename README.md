@@ -144,6 +144,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 | **Harness unhobbling audit** | [docs/reports/2026-12-10-harness-unhobbling-audit.md](docs/reports/2026-12-10-harness-unhobbling-audit.md) | The global harness checked against "Unhobbling agent harnesses": what was removed, what was kept, what was not measured |
 | **Jev with Claude Code** | [docs/jev-with-claude-code.md](docs/jev-with-claude-code.md) | TypeSafe's plugin, the SDKs, and letting Claude ask Jev at its own decision points |
 | **Codex parity** | [docs/plans/2026-09-30-codex-parity.md](docs/plans/2026-09-30-codex-parity.md) | What Codex does with instructions, hooks, execpolicy and skills, verified against its source, and how the rules, guards and skills here reach it |
+| **Decision records** | [docs/adr/README.md](docs/adr/README.md) | Architecture decisions, one per ritual flow, starting with runtime routing for hc-orchestrate |
 | **Prompt numbering** | [gates/rust/prompt-id/README.md](gates/rust/prompt-id/README.md) | One `.prompts/` namespace across worktrees: allocate, archive, find what already shipped |
 | **Skill and hook sync** | [docs/skillsync.md](docs/skillsync.md), [gates/rust/skillsync/README.md](gates/rust/skillsync/README.md) | `skillsync check` compares repo skills and guard hooks with a home directory; `hooks install` and `skills install` apply them idempotently |
 
