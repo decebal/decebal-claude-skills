@@ -1,0 +1,16 @@
+# agent-usage — how many agent-hours run, how many at once, and what each lane
+# costs in CPU and memory. Inputs to the monthly compute cost exercise
+# (docs/reports/*-compute-cost-exercise.md).
+[package]
+name = "agent-usage"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+owned-process.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
