@@ -23,6 +23,7 @@
 [workspace]
 resolver = "2"
 members = [
+  "agent-usage",
   "authority-check",
   "build-output-secret-scan",
   "check-no-id-refs",

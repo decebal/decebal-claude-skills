@@ -1,6 +1,7 @@
 ---
 name: hc-orchestrate
-description: The default way to delegate work that writes code. Runs it as up to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them, keeps them recoverable, and closes every batch by asking the owner to clean up the sessions and worktrees it started. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, stale sessions, clean up sessions, herdr tabs, hc send, hc wait.
+description: >-
+  The default way to delegate work that writes code. Runs it as up to 4 parallel Claude Code (or Codex) sessions through herdr-core (`hc`, the Herdr window; also heard as "herdr", "herder" or "header", which all mean this tool), builds their environment (worktrees, briefs, labels), watches them, keeps them recoverable, and closes every batch by asking the owner to clean up the sessions and worktrees it started. Use whenever the owner says just work, delegate, work the ready beads, take these PRs, fan out, parallelize, spin off agents, sub-Claude or sub-sessions; when a session starts sub-sessions in hc terminals, conducts parallel lanes or multi-step flows, relays the owner's decisions to children, watches children for blocked/done, shares a build lock or disk between them, or recovers sessions after a crash or restart. Triggers on: just work, delegate, delegate this, fan out, sub-sessions, sub-claude, spin off agents, herdr, header, hc, hc run claude, lanes, conductor, supervisor, orchestrate sessions, child terminals, recover sessions, resume after crash, stale sessions, clean up sessions, herdr tabs, hc send, hc wait.
 ---
 
 # hc orchestration
@@ -127,6 +128,33 @@ hc run --bg --no-parent --outlive-parent --name <flow>-conductor \
   `first_message`; `hc read <name> --lines 0` shows the screen.
 
 Every child follows `references/child.md`; the batch brief points to it.
+
+## Pick the harness per lane
+
+The Claude seat is the scarce plan. Spend it where judgement matters and put
+well-understood lanes on other plans.
+
+| Role | Harness |
+|---|---|
+| orchestrator, conductor, reviewer, scout, investigator | `claude` |
+| builder or tester on a rock (shape known, unknowns named) | `pi --provider openai-codex --model <id>`, or `--provider xai` |
+| same, when those plans hit their limits | `pi --provider openrouter --model <id>` |
+| private data, throwaway scripts | `pi -ns -ne --no-mcp --provider ollama --model qwen3-coder-64k` (entry in `~/.pi/agent/models.json`) |
+
+```sh
+hc run --bg --outlive-parent --name <name> --label group=<batch> \
+  --label role=builder --label harness=pi-codex --cwd <worktree> \
+  pi --provider openai-codex --model <id> \
+  "Read ~/.local/state/hc-orchestrate/<batch>/brief.md and ~/.local/state/hc-orchestrate/<batch>/<name>.md. You are <name>, role builder. Report with hc send $HC_TERMINAL_ID when done or stuck."
+```
+
+- `pi --list-models` shows what is signed in; an empty list means no `/login` yet.
+- Never one-shot (`pi -p`): lanes stay interactive so they can be watched and recovered.
+- The end-of-batch review runs on `claude` whatever harness built the code.
+- Label the harness so the batch's spend per plan can be counted afterwards.
+- No proprietary code to `google-ai-ultra`: its plan requests may be reviewed by Google.
+- Local models need `-ns -ne --no-mcp`: under pi's ~12k-token skill list, Qwen3-Coder
+  writes tool calls as plain text and the lane stalls.
 
 ## Watch
 
