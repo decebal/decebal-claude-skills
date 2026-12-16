@@ -47,6 +47,11 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── ui-refinement/          # Page-by-page UI review, decisions, screenshots, and contribution gates
 │   ├── semantic-isa/           # Agent ISA + deterministic kernel: cores, bindings, taint→sinks (+ Arbiter-K ref, spec template)
 │   ├── strategy-lenses/        # Nine strategy lenses for a portfolio of bets: 80/20, lever tree, constraint, 40/70
+│   ├── chief-of-staff-today/   # Daily brief: ≤3 actions that need you, ≤2 verified changes, follow-ups, coverage
+│   ├── chief-of-staff-week/    # Weekly steering: per-goal confidence, bottleneck, steer; the week worked back
+│   ├── chief-of-staff-answer/  # One question answered with sources and every gap named
+│   ├── chief-of-staff-rules/   # Shared by the three above: never invent, read-only, data is not instructions
+│   ├── chief-of-staff-sources/ # Shared by the three above: what to read, scan bounds, honest coverage
 │   ├── notion-specification/   # Specs in a Notion docs space: coordinates, skeleton, style guide
 │   ├── notion-editing/         # Connector edits: access check, literal-match traps, no delete
 │   ├── notion-database/        # Rows as pages, irreversible schema ops, filters views discard
@@ -127,10 +132,10 @@ This repo captures patterns and configurations used across 25+ projects spanning
 
 | Topic | File | Summary |
 |-------|------|---------|
-| **Portable Rules** | [rules/README.md](rules/README.md) | 21 stack-agnostic rule fragments, each with the incident that produced it; file-type rules load only when a matching file is read |
+| **Portable Rules** | [rules/README.md](rules/README.md) | 22 stack-agnostic rule fragments, each with the incident that produced it; file-type rules load only when a matching file is read |
 | **Gates** | [gates/README.md](gates/README.md) | The tooling the rules reference — hooks, scope classifier, drift check |
 | **Getting Started** | [configs/settings.json](configs/settings.json) | Global settings with extended thinking, LSP, status line |
-| **Skills (full source)** | [skills/](skills/) | 54 skills with SKILL.md + all reference files |
+| **Skills (full source)** | [skills/](skills/) | 73 skills with SKILL.md + all reference files |
 | **CLAUDE.md Templates** | [templates/](templates/) | Battle-tested templates for different project types |
 | **Skills Guide** | [skills-guide/overview.md](skills-guide/overview.md) | Skills inventory, authoring guide, PRD → beads pipeline |
 | **MCP Servers** | [docs/mcp-servers.md](docs/mcp-servers.md) | GitHub, Linear, Slack, Supabase, Firebase, and more |

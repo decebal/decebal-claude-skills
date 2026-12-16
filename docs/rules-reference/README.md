@@ -37,6 +37,9 @@ On-demand detail and evidence for portable rules. These docs hold the incident n
 ### UI: honest states and copy
 - [`ui-remote-states-patterns.md`](ui-remote-states-patterns.md) — RemoteState<T> type definition, courses incident, hand-rolled state gates
 
+### Headless skills
+- [`headless-skills-canary.md`](headless-skills-canary.md) — the four-run canary behind the table, and the brief that stopped reading mail after its instructions moved
+
 ## How to use
 
 When reading a portable rule and you want the full incident narrative, measurements, or code samples, refer to the corresponding detail doc here. The rule file itself keeps the principle and a one-line pointer to the detail.
