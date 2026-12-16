@@ -32,6 +32,7 @@ Many of these rules are **path-scoped** — they load only when you read matchin
 | [event-streams.md](event-streams.md) | Activity vs Alerts, strictly separated | `**/*.{svelte,ts,tsx,js,jsx}` |
 | [ui-remote-states.md](ui-remote-states.md) | Never render a raw payload; plain-English copy; `ready` / `empty` / `unreachable` as a type | `**/*.{svelte,ts,tsx,js,jsx}` |
 | [data-over-binary.md](data-over-binary.md) | Fix customer behaviour in published data, not in the shipped binary | unconditional (trimmed) |
+| [headless-skills.md](headless-skills.md) | `claude -p` with `--disable-slash-commands` loads no skill; inline each run's own instructions | unconditional (trimmed) |
 
 **Detail and evidence:** incident narratives, measurements and code samples live
 in [`docs/rules-reference/`](../docs/rules-reference/), installed to
