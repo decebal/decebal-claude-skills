@@ -284,6 +284,50 @@ fn a_chained_command_is_checked_segment_by_segment() {
     ));
 }
 
+/// Resolves the origin by directory, so a `cd` into another repo is visible.
+struct ByDir;
+
+impl Lookup for ByDir {
+    fn origin_repo(&self, dir: &str, _deadline: Instant) -> Option<String> {
+        if dir.ends_with("/other") || dir.ends_with("/other/sub") {
+            Some("owner/other".into())
+        } else {
+            Some("owner/repo".into())
+        }
+    }
+    fn open_prs(&self, repo: &str, _deadline: Instant) -> Vec<OpenPr> {
+        (repo == "owner/repo")
+            .then(|| OpenPr {
+                number: 12,
+                title: "the open one".into(),
+                head: "fix/first".into(),
+            })
+            .into_iter()
+            .collect()
+    }
+    fn branch_exists(&self, _dir: &str, _name: &str, _deadline: Instant) -> bool {
+        false
+    }
+}
+
+#[test]
+fn a_cd_into_another_repo_is_judged_against_that_repo() {
+    let path = transcript("cd", &created_with_git_operation("t1", "owner/repo", 12));
+    for command in [
+        "cd /home/me/other && gh pr create --fill",
+        "cd /home/me/other; git switch -c feat/y",
+        "cd /home/me && cd other/sub && gh pr create",
+    ] {
+        assert!(
+            decide(&payload(command, &path), &ByDir, deadline()).is_none(),
+            "{command}"
+        );
+    }
+    let back = "cd /home/me/other && cd /work && gh pr create";
+    assert!(decide(&payload(back, &path), &ByDir, deadline()).is_some());
+    assert!(decide(&payload("gh pr create", &path), &ByDir, deadline()).is_some());
+}
+
 #[test]
 fn a_quoted_mention_is_not_a_command() {
     assert_eq!(classify("git commit -m 'run gh pr create later'"), None);
@@ -390,8 +434,20 @@ fn the_reason_asks_the_user_and_hands_them_no_command() {
         title: "fix it".into(),
         head: "fix/first".into(),
     };
-    let pr = reason("owner/repo", &open, &Trigger::CreatePr { repo: None });
+    let pr = reason(
+        "owner/repo",
+        &open,
+        &Trigger::CreatePr {
+            repo: None,
+            dir: None,
+        },
+    );
     assert!(pr.contains("Allow a second open PR") && pr.contains("fix/first"));
+    assert!(pr.contains("\"fix it\""), "context names the open PR: {pr}");
+    assert!(
+        pr.contains("goes on fix/first and lands with #12") && pr.contains("merging the two"),
+        "both paths offered: {pr}"
+    );
     let branch = reason(
         "owner/repo",
         &open,

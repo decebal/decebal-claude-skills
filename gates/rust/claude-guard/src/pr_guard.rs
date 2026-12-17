@@ -30,9 +30,14 @@ const DEADLINE: Duration = Duration::from_secs(8);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) enum Trigger {
-    /// `gh pr create` / `gh pr new`, with the repo named by `-R`/`--repo`/`GH_REPO`.
-    CreatePr { repo: Option<String> },
-    /// A new local branch, in the repo at `dir` (`git -C`) or the session's cwd.
+    /// `gh pr create` / `gh pr new`, with the repo named by `-R`/`--repo`/`GH_REPO`,
+    /// run in `dir` when an earlier `cd` moved there.
+    CreatePr {
+        repo: Option<String>,
+        dir: Option<String>,
+    },
+    /// A new local branch, in the repo at `dir` (`git -C`, else an earlier `cd`)
+    /// or the session's cwd.
     /// `force` is `-C`/`-B`/`--force-create`/`branch -f`, which only resets a
     /// branch that already exists.
     CreateBranch {
@@ -84,10 +89,11 @@ pub(crate) fn decide(payload: &Value, lookup: &dyn Lookup, deadline: Instant) ->
 
     let cwd = hook::str_at(payload, &["cwd"]);
     let repo = match &trigger {
-        Trigger::CreatePr { repo: Some(repo) } => normalize_repo(repo)?,
-        Trigger::CreatePr { repo: None } => lookup.origin_repo(cwd, deadline)?,
-        Trigger::CreateBranch { dir, .. } => {
-            lookup.origin_repo(dir.as_deref().unwrap_or(cwd), deadline)?
+        Trigger::CreatePr {
+            repo: Some(repo), ..
+        } => normalize_repo(repo)?,
+        Trigger::CreatePr { repo: None, dir } | Trigger::CreateBranch { dir, .. } => {
+            lookup.origin_repo(&resolve_dir(dir.as_deref(), cwd), deadline)?
         }
     };
     if !created.iter().any(|(pr_repo, _)| *pr_repo == repo) {
@@ -99,7 +105,7 @@ pub(crate) fn decide(payload: &Value, lookup: &dyn Lookup, deadline: Instant) ->
         force: true,
     } = &trigger
     {
-        if lookup.branch_exists(dir.as_deref().unwrap_or(cwd), name, deadline) {
+        if lookup.branch_exists(&resolve_dir(dir.as_deref(), cwd), name, deadline) {
             return None;
         }
     }
@@ -122,22 +128,72 @@ pub(crate) fn reason(repo: &str, open: &OpenPr, trigger: &Trigger) -> String {
     let facts = format!(
         "This session already has an open PR in {repo}: #{number} \"{title}\" (branch {head})."
     );
+    let options = format!(
+        "Decline, and the change goes on {head} and lands with #{number}. Allow, and it gets its own PR; if it belongs with #{number} after all, its commit moves onto {head} and the newer PR closes, merging the two."
+    );
     match trigger {
-        Trigger::CreatePr { .. } => format!(
-            "{facts} Allow a second open PR from this session? Decline, and the change goes on {head}."
-        ),
-        Trigger::CreateBranch { name, .. } => format!(
-            "{facts} Allow creating branch {name} while #{number} is open? Decline, and the change goes on {head}."
-        ),
+        Trigger::CreatePr { .. } => {
+            format!("{facts} Allow a second open PR from this session? {options}")
+        }
+        Trigger::CreateBranch { name, .. } => {
+            format!("{facts} Allow creating branch {name} while #{number} is open? {options}")
+        }
     }
+}
+
+/// The directory a trigger runs in: `dir` as written (`~` expanded, relative
+/// paths joined to `cwd`), or `cwd` when nothing moved.
+pub(crate) fn resolve_dir(dir: Option<&str>, cwd: &str) -> String {
+    let Some(dir) = dir else {
+        return cwd.to_string();
+    };
+    let home = std::env::var("HOME").unwrap_or_default();
+    if dir == "~" {
+        return home;
+    }
+    if let Some(rest) = dir.strip_prefix("~/") {
+        return format!("{home}/{rest}");
+    }
+    if dir.starts_with('/') || cwd.is_empty() {
+        return dir.to_string();
+    }
+    format!("{}/{dir}", cwd.trim_end_matches('/'))
 }
 
 /// The trigger in `command`, if any segment of it is a PR or branch creation.
 /// Heredoc bodies are data, so they are removed before the command is split.
+/// A `cd` segment moves where later segments run, so `cd ../other && gh pr
+/// create` is judged against the other repo, not the session's cwd.
 pub(crate) fn classify(command: &str) -> Option<Trigger> {
-    segments(&strip_heredoc_bodies(command))
-        .iter()
-        .find_map(|segment| classify_segment(segment))
+    let mut moved: Option<String> = None;
+    for segment in segments(&strip_heredoc_bodies(command)) {
+        if segment.first().map(String::as_str) == Some("cd") {
+            let target = segment.get(1).cloned().unwrap_or_else(|| "~".to_string());
+            moved = Some(match &moved {
+                Some(base) if !target.starts_with(['/', '~']) => {
+                    format!("{}/{target}", base.trim_end_matches('/'))
+                }
+                _ => target,
+            });
+            continue;
+        }
+        if let Some(trigger) = classify_segment(&segment) {
+            return Some(match trigger {
+                Trigger::CreatePr { repo, dir: None } => Trigger::CreatePr { repo, dir: moved },
+                Trigger::CreateBranch {
+                    name,
+                    dir: None,
+                    force,
+                } => Trigger::CreateBranch {
+                    name,
+                    dir: moved,
+                    force,
+                },
+                other => other,
+            });
+        }
+    }
+    None
 }
 
 /// `owner/repo` from a `-R`/`--repo`/`GH_REPO` value, lowercased. Accepts the
@@ -301,7 +357,7 @@ fn classify_gh(args: &[String], env: &[(String, String)]) -> Option<Trigger> {
     }
     let help = args.iter().any(|a| a == "-h" || a == "--help");
     let creates = words.first() == Some(&"pr") && matches!(words.get(1), Some(&"create" | &"new"));
-    (creates && !help).then_some(Trigger::CreatePr { repo })
+    (creates && !help).then_some(Trigger::CreatePr { repo, dir: None })
 }
 
 fn classify_git(args: &[String]) -> Option<Trigger> {

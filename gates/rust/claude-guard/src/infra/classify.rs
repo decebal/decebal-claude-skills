@@ -132,11 +132,25 @@ pub fn classify(text: &str) -> Option<Verdict> {
     }
     // Three conditions, because a force-push is only catastrophic on a shared
     // branch: a forced push to your own feature branch is routine.
-    if m(r"git +push")
-        && m(r"(\-\-force|\-\-force-with-lease| -f( |$))")
-        && m(r"(develop|main|master|rc/)")
+    // Only the push segment's own words count, and a branch matches as a whole
+    // ref: `src/` is not `rc/`, and `origin/main..HEAD` in another segment is not
+    // a push to main.
+    let protected =
+        cached(r#"(^|[ :/'"])(develop|main|master)($|[^a-z0-9._/-])|(^|[ :'"])(refs/heads/)?rc/"#);
+    let forced = cached(r"(\-\-force|\-\-force-with-lease| -f( |$))");
+    if cached(r"git +push([^;&|]*)")
+        .captures_iter(&t)
+        .any(|c| forced.is_match(&c[1]) && protected.is_match(&c[1]))
     {
         return deny("force-push to a protected branch rewrites shared history");
+    }
+
+    // A name match can hit another session's process, and the command is
+    // trivially rewritten by PID, so it is refused with the rewrite.
+    if m(r"(^| )(pkill|killall)( |$)") {
+        return deny(
+            "pkill/killall kill by name and can hit another session's process. List the targets with `pgrep -lf <unique path>` (or `pgrep -x <binary>`), check them, then `kill <pid>`",
+        );
     }
 
     // --- ask ----------------------------------------------------------------
@@ -158,12 +172,6 @@ pub fn classify(text: &str) -> Option<Verdict> {
     }
     if m(r"helm +(upgrade|rollback)") {
         return ask("helm upgrade/rollback replaces a live release — confirm");
-    }
-    if m(r"(^| )pkill( |$)") {
-        return ask("pkill matches by name — easy to hit the wrong process; confirm the match");
-    }
-    if m(r"(^| )killall( |$)") {
-        return ask("killall by name — confirm the target");
     }
     if m(r"kill +-(9|kill|s +9|s +kill)") {
         return ask("kill -9/-KILL is ungraceful — confirm the PID/target");
