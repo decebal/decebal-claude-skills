@@ -46,7 +46,7 @@ flowchart LR
 
 | | `ritual` | `ritual-full` |
 |---|---|---|
-| Required | `cn`, `ritual-feedback` | `cn`, `ritual-feedback`, allstack, semantic-isa, graphify, claude-guard, and the `pr-proof`, `forge-prove-it` skills; `cos` is a soft row |
+| Required | `cn`, `ritual-feedback` | `cn`, `ritual-feedback`, allstack, semantic-isa, graphify, claude-guard, the `pr-proof` skill and the `forge` plugin's `forge-prove-it`; `cos` is a soft row |
 | Missing tool | that path is skipped | the agent installs it and checks again; it stops only when an install fails, with the command and error |
 | Tier | always the lean flow | picks the cheapest tier first: `none` (no flow), `lean` (runs `ritual`) or `full`, by the change's facts and TypeSafe Jev |
 | In-flow questions | asked in conversation | sent to `ritual-feedback decide` (TypeSafe Jev) first; you are asked only below 0.50 confidence, at approval, after a third review round, and before an irreversible external action |
@@ -118,11 +118,17 @@ cp -R skills/ritual ~/.claude/skills/ritual
 cp -R skills/ritual-full ~/.claude/skills/ritual-full
 cp -R skills/semantic-isa ~/.claude/skills/semantic-isa
 cp -R skills/pr-proof ~/.claude/skills/pr-proof
-cp -R skills/forge-prove-it ~/.claude/skills/forge-prove-it
 ls ~/.claude/skills
 ```
 
-Expect the five names in the listing. Think runs in conversation, so `brainstorming` is not
+Expect the four names in the listing. `forge-prove-it` writes a skill into the repo it runs in,
+so it ships as the `forge` plugin and is never copied under `skills/`. In Claude Code:
+
+```text
+/plugin marketplace add decebal/decebal-claude-skills
+/plugin install forge@decebal-claude-skills
+```
+ Think runs in conversation, so `brainstorming` is not
 needed. semantic-isa's DESIGN mode also borrows `arch`,
 `security-review`, `rust-clean-architecture` and `integration-test`; copy them the same way if you
 want those steps. To link every skill at once instead, see [skillsync](skillsync.md)
@@ -288,7 +294,7 @@ Only US-001 is ready; US-002 shows `blocked_by` US-001.
 `feat/share-flag`, then `cn done <id> --toon --reason "<commit, test command, result>"`.
 
 **Review.** `hello` has no `.claude/skills/prove-it/SKILL.md`, so Claude runs
-`/forge-prove-it --host claude --dry-run`, then `/forge-prove-it --host claude --no-interview`,
+`/forge:forge-prove-it --host claude --dry-run`, then `/forge:forge-prove-it --host claude --no-interview`,
 and keeps the `UNVERIFIED:` lines for the PR body. A fresh-context reviewer reads the ADR, the
 diff and the repo, runs the feature (each command as an `allstack check` receipt), runs the new
 prove-it on the PR range, and appends its review to the record:

@@ -353,6 +353,45 @@ fn stat_checks_run_live_every_time() {
 }
 
 #[test]
+fn forge_prove_it_from_the_plugin_cache_is_ok() {
+    let m = machine();
+    fs::remove_dir_all(m.env.home.join(".claude/skills/forge-prove-it")).unwrap();
+    let dir = m
+        .env
+        .home
+        .join(".claude/plugins/cache/decebal-claude-skills/forge/0.1.2/skills/forge-prove-it");
+    fs::create_dir_all(&dir).unwrap();
+    fs::write(dir.join("SKILL.md"), "x").unwrap();
+    let report = run(&m, &full(), &mut Fake::default());
+    assert_eq!(row(&report, "skills").status, Status::Ok);
+    assert!(report.ok(), "{}", report.line());
+}
+
+#[test]
+fn forge_prove_it_in_neither_place_is_missing_with_the_plugin_hint() {
+    let m = machine();
+    fs::remove_dir_all(m.env.home.join(".claude/skills/forge-prove-it")).unwrap();
+    let other = m
+        .env
+        .home
+        .join(".claude/plugins/cache/elsewhere/other/1.0.0/skills/forge-prove-it");
+    fs::create_dir_all(&other).unwrap();
+    fs::write(other.join("SKILL.md"), "x").unwrap();
+    let report = run(&m, &full(), &mut Fake::default());
+    let skills = row(&report, "skills");
+    assert_eq!(skills.status, Status::Missing);
+    assert_eq!(skills.note.as_deref(), Some("forge-prove-it"));
+    assert_eq!(
+        skills.install.as_deref(),
+        Some(
+            "/plugin marketplace add decebal/decebal-claude-skills, \
+             then /plugin install forge@decebal-claude-skills"
+        )
+    );
+    assert!(!report.ok());
+}
+
+#[test]
 fn unregistered_guard_hooks_fail_claude_guard() {
     let m = machine();
     fs::write(m.env.home.join(".claude/settings.json"), "{}").unwrap();

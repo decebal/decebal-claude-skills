@@ -357,27 +357,72 @@ fn live(name: &str, hard: bool, missing: Option<(String, String)>) -> Row {
     }
 }
 
+/// Skills that ship only inside a Claude Code plugin, never under `skills/`: (skill, plugin).
+const PLUGIN_SKILLS: [(&str, &str); 1] = [("forge-prove-it", "forge")];
+const COPY_HINT: &str = "cp -R skills/<name> ~/.claude/skills/<name>";
+const FORGE_HINT: &str = "/plugin marketplace add decebal/decebal-claude-skills, then /plugin install forge@decebal-claude-skills";
+
+fn plugin_of(skill: &str) -> Option<&'static str> {
+    PLUGIN_SKILLS
+        .iter()
+        .find(|(s, _)| *s == skill)
+        .map(|(_, p)| *p)
+}
+
+/// True when `~/.claude/plugins/cache/<marketplace>/<plugin>/<version>/skills/<skill>/SKILL.md`
+/// exists for any marketplace and version.
+fn in_plugin_cache(home: &Path, plugin: &str, skill: &str) -> bool {
+    let subdirs = |dir: &Path| -> Vec<PathBuf> {
+        fs::read_dir(dir)
+            .map(|rd| {
+                rd.filter_map(Result::ok)
+                    .map(|e| e.path())
+                    .filter(|p| p.is_dir())
+                    .collect()
+            })
+            .unwrap_or_default()
+    };
+    subdirs(&home.join(".claude/plugins/cache"))
+        .iter()
+        .flat_map(|market| subdirs(&market.join(plugin)))
+        .any(|version| {
+            version
+                .join("skills")
+                .join(skill)
+                .join("SKILL.md")
+                .is_file()
+        })
+}
+
+fn skill_installed(home: &Path, skill: &str) -> bool {
+    home.join(".claude/skills")
+        .join(skill)
+        .join("SKILL.md")
+        .is_file()
+        || plugin_of(skill).is_some_and(|plugin| in_plugin_cache(home, plugin, skill))
+}
+
 fn skill_row(home: &Path, name: &str, skills: &[&str], hard: bool) -> Row {
     let absent: Vec<&str> = skills
         .iter()
         .copied()
-        .filter(|s| {
-            !home
-                .join(".claude/skills")
-                .join(s)
-                .join("SKILL.md")
-                .is_file()
-        })
+        .filter(|s| !skill_installed(home, s))
         .collect();
+    let mut hints: Vec<&str> = Vec::new();
+    for skill in &absent {
+        let hint = if plugin_of(skill) == Some("forge") {
+            FORGE_HINT
+        } else {
+            COPY_HINT
+        };
+        if !hints.contains(&hint) {
+            hints.push(hint);
+        }
+    }
     live(
         name,
         hard,
-        (!absent.is_empty()).then(|| {
-            (
-                absent.join(", "),
-                "cp -R skills/<name> ~/.claude/skills/<name>".into(),
-            )
-        }),
+        (!absent.is_empty()).then(|| (absent.join(", "), hints.join("; "))),
     )
 }
 

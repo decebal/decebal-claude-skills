@@ -1,0 +1,15 @@
+{
+  "name": "decebal-claude-skills",
+  "owner": {
+    "name": "decebal"
+  },
+  "description": "Claude Code plugins from decebal-claude-skills. Skills under skills/ are copied; generators that write a skill into a repo ship here as plugins.",
+  "plugins": [
+    {
+      "name": "forge",
+      "source": "./plugins/forge",
+      "description": "forge-prove-it and forge-ticketing: census a repository, then write it a prove-it reviewer or a Jira ticketing skill calibrated to it.",
+      "category": "skill"
+    }
+  ]
+}

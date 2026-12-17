@@ -16,7 +16,6 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── dev-browser/            # Browser automation (Playwright)
 │   ├── docker-expert/          # Docker optimization & security
 │   ├── find-skills/            # Skill discovery & install
-│   ├── forge-prove-it/         # Census a repo's gates → write it a prove-it reviewer
 │   ├── hc-orchestrate/         # Default delegation: 2-4 hc sessions, roles, worktrees, briefs, recovery (+ 6 refs)
 │   ├── pr-proof/               # Build the HTML evidence report a PR ships (+ template)
 │   ├── mcp-builder/            # MCP server creation guide
@@ -53,6 +52,9 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── notion-preview/         # Review a page as HTML (Previous/Proposed/Diff) before writing (+ css/shell/example)
 │   ├── notion-diagram/         # Inline-SVG HTML blocks via create-attachment → <embed> (+ template)
 │   └── web-video/              # Screen recording → web-ready H.264 demo (+ poster/GIF) via ffmpeg (bundled script)
+├── plugins/forge/skills/       # Forges: census a repo, write it a skill; ship only as the `forge` plugin, never copied
+│   ├── forge-prove-it/         # Census a repo's gates → write it a prove-it reviewer
+│   └── forge-ticketing/        # Census a repo's Jira project → write it a ticketing skill
 ├── rules/                      # Portable rule fragments — @-import into any CLAUDE.md
 │   ├── git-discipline.md       # Dead-branch guard, squash merges, branch/push rules
 │   ├── evidence-discipline.md  # Verify the artifact, not the exit code; read state, never guess
@@ -208,8 +210,15 @@ cp -R skills/report-press ~/.claude/skills/report-press
 cargo install --locked --path skills/report-press/scripts
 cp -R skills/ritual     ~/.claude/skills/ritual
 cp -R skills/ritual-full ~/.claude/skills/ritual-full
-cp -R skills/forge-prove-it ~/.claude/skills/forge-prove-it
 cp -R skills/ui-refinement ~/.claude/skills/ui-refinement
+```
+
+The forges (`forge-prove-it`, `forge-ticketing`) write a skill into the repo they run in, so
+they ship as a plugin and are never copied into `~/.claude/skills/` or a repo. In Claude Code:
+
+```text
+/plugin marketplace add decebal/decebal-claude-skills
+/plugin install forge@decebal-claude-skills
 ```
 
 For Claude Desktop: upload the skill folder (SKILL.md + scripts) via Settings → Skills.

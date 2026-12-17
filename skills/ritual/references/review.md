@@ -31,11 +31,13 @@ run.
 | | Claude Code | Codex |
 |---|---|---|
 | Detect, repo-local only | `test -f .claude/skills/prove-it/SKILL.md` | `test -f .agents/skills/prove-it/SKILL.md` |
-| Census first, writes nothing | `/forge-prove-it --host claude --dry-run` | `$forge-prove-it --host codex --dry-run` |
-| Forge | `/forge-prove-it --host claude --no-interview` | `$forge-prove-it --host codex --no-interview` |
-| Refresh | `/forge-prove-it --host claude --update` | `$forge-prove-it --host codex --update` |
+| Census first, writes nothing | `/forge:forge-prove-it --host claude --dry-run` | `$forge-prove-it --host codex --dry-run` |
+| Forge | `/forge:forge-prove-it --host claude --no-interview` | `$forge-prove-it --host codex --no-interview` |
+| Refresh | `/forge:forge-prove-it --host claude --update` | `$forge-prove-it --host codex --update` |
 
-A user-level copy does not count as the repo having one.
+A user-level copy does not count as the repo having one. `forge-prove-it` ships in the `forge`
+plugin (`/plugin install forge@decebal-claude-skills`), so Claude Code names it
+`/forge:forge-prove-it`; the forge itself is never committed into a repo, only what it writes.
 
 1. **Missing:** run the census, then the forge, in the flow's worktree. Never pass `--deep`.
 2. **Open questions:** every `UNVERIFIED:` line the forge printed goes in the PR body under
