@@ -79,7 +79,8 @@ changed, `notion-database` schemas and views, `notion-preview` the review gate b
 | Skill | Purpose | Trigger Phrases |
 |-------|---------|-----------------|
 | **find-skills** | Discover & install new skills | "find a skill for X", "how do I do X" |
-| **forge-prove-it** | Census this repo's gates, then write it a calibrated prove-it reviewer | "generate a prove-it", "give this repo a feature reviewer" |
+| **forge-prove-it** | Census this repo's gates, then write it a calibrated prove-it reviewer. Ships in the `forge` plugin (`/plugin install forge@decebal-claude-skills`), never under `skills/` | "generate a prove-it", "give this repo a feature reviewer" |
+| **forge-ticketing** | Census this repo's Jira project, then write it a ticketing skill in house style. Ships in the `forge` plugin, never under `skills/` | "generate a ticketing skill", "forge ticketing for this repo" |
 
 ## Skill Locations
 

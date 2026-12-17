@@ -1,0 +1,15 @@
+{
+  "name": "forge",
+  "version": "0.1.2",
+  "description": "Generators that census one repository and write a skill calibrated to it: forge-prove-it writes an adversarial feature reviewer from the repo's real gates, forge-ticketing writes a Jira ticketing skill from its project's workflow, labels and title check. Run them in the repo; commit what they write, never the forge.",
+  "author": {
+    "name": "decebal"
+  },
+  "keywords": [
+    "skill",
+    "generator",
+    "review",
+    "jira"
+  ],
+  "displayName": "Forge"
+}
