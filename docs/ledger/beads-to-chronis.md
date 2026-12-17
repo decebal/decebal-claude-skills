@@ -67,9 +67,10 @@ instructions — `claude-cn-beads` (12), `rewind-beads` (11),
 them tells the agent to run a command that fails. Strictly outside this loop's
 scalar, and a bigger correctness problem than the paths were.
 
-**`skills/create-plans/workflows/execute-phase.md`** has an unclosed fence: 982
-lines, 57 fences, seven places where a tagged fence lands as a closer. Pre-existing,
-untouched here, and already documented in the fence pass.
+**`create-plans`'s `workflows/execute-phase.md`** had an unclosed fence: 982
+lines, 57 fences, seven places where a tagged fence lands as a closer. Closed by
+removal: `create-plans` and `skill-creator` have since left this repo, and the
+`ritual` skill now covers planning.
 
 **The global copies drift, and linking them is NOT the fix.** An earlier draft of
 this ledger said it was. That was wrong, and the correction is worth more than
@@ -84,7 +85,7 @@ But `~/.agents/skills/` is **Codex's** root, loaded via `HOME`, and its copy is
 deliberately different: *"tasks that **Codex** will execute"*, *"**Codex**-executable
 plans"*. Linking it to the repo would tell Codex that Claude runs its plans.
 
-The same asymmetry defeats a blanket sync. The repo now points readers at
+The same asymmetry defeats a blanket sync. The repo then pointed readers at
 `skill-creator`; that skill exists in `~/.claude/skills` and does **not** exist in
 the Codex root, so copying the fix across would have traded one dead link for
 another. The Codex copy names `find-skills` instead, which is installed there.

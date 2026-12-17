@@ -12,7 +12,7 @@ this?* If they settled it, do not ask; state what you found and move on.
 settle it. It then prints in every review the generated skill produces, which is exactly the
 right amount of pressure — visible, cheap to fix, and never mistaken for a fact.
 
-## The seven, ranked by how often a tree cannot answer them
+## Eight candidates, ranked by how often a tree cannot answer them; ask at most seven
 
 ### Q1 · The plane split
 
@@ -55,7 +55,8 @@ declaration.
 > Which parts of this product can only be verified by a person driving it, and which of those
 > have **no** written click-through?
 
-This is the question that fills block two, the deliverable. A surface with no runbook is not a
+This is the question that fills the hand-check routes: the check under a 🟡 verdict, and the
+notes that settle a claim. A surface with no runbook is not a
 gap in the census — it is the most useful thing the reviewer can tell someone, provided it says
 so plainly instead of inventing steps.
 
@@ -102,6 +103,19 @@ generated reviewer reports the repo's own recommended move as a defect on its fi
 nobody runs it twice.
 
 Feeds discipline rule 10. Skip if G4 found them in the instruction files.
+
+### Q8 · The guarded set
+
+> These are the security and crypto guards I found named in the repo: `{{list}}`. Is a
+> regression in any other one reason enough to block a merge, and is any of these not?
+
+The guarded set decides the only blocker besides a failed claim (`BREAKS-GUARD`) and the deepest
+review tier. Too wide and the verdict goes back to red on every PR; too narrow and a weakened auth
+check merges green. G3 and G4 propose it from what the repo names: rule files, security gates,
+auth and signing code their instruction files call out. The author confirms or trims it.
+
+Feeds the verdict rule, the guarded tier and the seeds. Skip if the instruction files already list
+the guards that block a merge.
 
 ## Questions never to ask
 

@@ -56,7 +56,7 @@ frontmatter keys — see [skill-composition.md](skill-composition.md).
 3. Review & Test
 4. Evaluation with scoring
 
-### Rule-based Knowledge (feature-spec, typescript)
+### Rule-based Knowledge
 Organize knowledge as numbered rules with category prefixes (e.g., `scope-01`, `req-03`). Allows precise referencing.
 
 ### Auto-trigger (brainstorming)

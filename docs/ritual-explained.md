@@ -213,7 +213,7 @@ beat name "Each step names its file":
 | Build, Review | in session | `cos agents spawn --role builder` per bead; the reviewer runs the repo's prove-it and a sink-to-VERIFY check |
 | Reflect | report | plus a hand drift check and a new-sink diff |
 
-> **Since this run.** The table above is the current skill: EGM is off by default in both skills and opt-in on request, the lean ritual also uses two Spec reviewers and runs prove-it in Review, and ritual-full's preflight checks allstack in place of EGM, with `cos` a soft row. The preflight below is what this run observed under the earlier rows.
+> **Since this run.** The table above is the current skill: EGM is off by default in both skills and opt-in on request, the lean ritual also uses two Spec reviewers and runs prove-it in Review, and ritual-full's preflight checks allstack in place of EGM, with `cos` a soft row; its skills row no longer requires `systematic-debugging`, which has left this repo (a bug with a clear reproduction follows the `debugging-discipline` rule). The preflight below is what this run observed under the earlier rows.
 
 This run used ritual-full's Semantic ISA section anyway, which is where both review findings came from {{observed: the design's `## Semantic ISA`}}. The ritual-full preflight ran for real on the same machine {{observed: `log.jsonl`, `preflight` lines}}:
 

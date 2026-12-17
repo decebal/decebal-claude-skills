@@ -1,6 +1,6 @@
 ---
 name: fastify-expert
-description: Build fast, production-grade Node/Bun HTTP APIs with Fastify — plugin/encapsulation architecture, JSON Schema / TypeBox / Zod validation and serialization, the request lifecycle hooks, decorators, JWT auth, rate limiting, graceful shutdown, and inject() tests. Complements the bun and typescript skills (use bun/bunx). Use when building or reviewing a Fastify server, wiring routes/plugins, adding request validation or response schemas, debugging why a response field vanished, choosing a lifecycle hook, adding auth or an error handler, or writing API integration tests. Triggers on: fastify, fastify-plugin, @fastify/*, withTypeProvider, TypeBox, setErrorHandler, app.inject, preHandler/onRequest hooks, "route not encapsulated", "field missing from response".
+description: Build fast, production-grade Node/Bun HTTP APIs with Fastify — plugin/encapsulation architecture, JSON Schema / TypeBox / Zod validation and serialization, the request lifecycle hooks, decorators, JWT auth, rate limiting, graceful shutdown, and inject() tests. Complements the bun-testing skill (use bun/bunx). Use when building or reviewing a Fastify server, wiring routes/plugins, adding request validation or response schemas, debugging why a response field vanished, choosing a lifecycle hook, adding auth or an error handler, or writing API integration tests. Triggers on: fastify, fastify-plugin, @fastify/*, withTypeProvider, TypeBox, setErrorHandler, app.inject, preHandler/onRequest hooks, "route not encapsulated", "field missing from response".
 ---
 
 # Fastify Expert
@@ -30,11 +30,14 @@ import { join } from "node:path";
 
 export function build() {
   const app = Fastify({ logger: true });
-  app.register(autoload, { dir: join(import.meta.dir, "plugins") });          // shared: db, auth
-  app.register(autoload, { dir: join(import.meta.dir, "routes"), options: { prefix: "/api" } });
+  app.register(autoload, { dir: join(import.meta.dirname, "plugins") });          // shared: db, auth
+  app.register(autoload, { dir: join(import.meta.dirname, "routes"), options: { prefix: "/api" } });
   return app;
 }
 ```
+
+`import.meta.dirname` works in Bun and in Node ≥ 20.11. Bun's own `import.meta.dir`
+is Bun-only; on older Node use `dirname(fileURLToPath(import.meta.url))`.
 
 Rule of thumb: **`plugins/` holds cross-cutting capabilities** (must be `fastify-plugin`-wrapped to escape encapsulation), **`routes/` holds encapsulated endpoint groups**. See references/plugins-and-encapsulation.md.
 
@@ -69,7 +72,7 @@ Each request flows through these; register with `app.addHook(name, fn)`. Pick th
 |---|---|---|
 | `onRequest` | first, before body parsed | auth, rate-limit checks, request-scoped setup |
 | `preParsing` | before body parse | transform/decompress the raw stream |
-| `preValidation` | after parse, before schema validation | mutate payload prior to validation |
+| `preValidation` | after parse, before schema validation | read or mutate the parsed body prior to validation |
 | `preHandler` | after validation, before handler | authorization, load tenant/user |
 | `preSerialization` | after handler, before serialize | reshape the returned payload |
 | `onSend` | after serialize, before bytes sent | tweak the serialized body/headers |
@@ -77,7 +80,7 @@ Each request flows through these; register with `app.addHook(name, fn)`. Pick th
 | `onError` | when an error is sent | error-specific side effects (not the mapper) |
 | `onTimeout` | connection times out (`connectionTimeout`) | cleanup on timeout |
 
-`onRequest`/`preHandler` are where 90% of auth and tenant resolution goes. Body is **not** available until after `preValidation`.
+`onRequest`/`preHandler` are where 90% of auth and tenant resolution goes. `request.body` is undefined in `onRequest` and `preParsing`; it is parsed before `preValidation` and readable from `preValidation` on (unvalidated there, validated from `preHandler`).
 
 ## 4. Decorators — extend the instance, request, reply
 

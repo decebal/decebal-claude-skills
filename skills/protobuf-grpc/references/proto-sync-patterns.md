@@ -26,7 +26,7 @@ Options for the owner:
 - **A dedicated git repo** synced via a script (below), or a git submodule /
   subtree if the team prefers git-native pinning.
 - **The Buf Schema Registry (BSR)** — publish the module, and consumers declare it
-  under `deps:` in `buf.yaml` and pull with `bunx @bufbuild/buf dep update`. This
+  under `deps:` in `buf.yaml` and pull with `buf dep update`. This
   replaces the sync script entirely and is the buf-native path.
 
 ## A sync script with provenance
@@ -51,8 +51,8 @@ rm -rf proto
 cp -R "$TMP/proto" proto
 printf '%s\n' "$VERSION" > proto/.proto-version   # provenance stamp
 
-bunx @bufbuild/buf lint
-bunx @bufbuild/buf generate                        # regenerate src/gen from the fresh protos
+buf lint
+buf generate                        # regenerate src/gen from the fresh protos
 rm -rf "$TMP"
 
 echo "synced protos @ $VERSION (ref $REF); review git diff before committing"

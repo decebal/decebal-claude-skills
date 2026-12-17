@@ -1,10 +1,15 @@
 # Repository notes
 
-What Build and Ship must respect in a particular repository or organisation. The flow is the
-same everywhere; these facts are not. Keep them in one file per organisation,
-`references/<org>.md`, and read the repo's own `CLAUDE.md` first: its rules win.
+What Build and Ship must respect in a particular repository. The flow is the same everywhere;
+these facts are not, and they live in the repo itself: its `CLAUDE.md` (or `AGENTS.md`), or a
+rule file under its `.claude/rules/`. Read them before Build and before Ship. They win over
+anything in this skill.
 
-## What a notes file records
+When a fact below is missing from the repo, do not guess it and do not write it into this skill.
+Find it in the repo (the pin, the workflow, the title check), tell the user, and propose adding
+it to the repo's `CLAUDE.md` in the flow's PR.
+
+## What the repo's notes should record
 
 | | What to write down | Why the flow needs it |
 |---|---|---|

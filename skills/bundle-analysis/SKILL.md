@@ -1,6 +1,6 @@
 ---
 name: bundle-analysis
-description: "Measure, diff, and gate JavaScript/TypeScript bundle size. Use when the user wants to check bundle size, analyze a bundle, see a size diff, asks what's the bundle impact of a change, or wants to tree-shake a dependency. Covers raw/gzip/brotli snapshots per entry point, base-vs-branch diff reports, dependency attribution, tree-shaking validation, and CI budget enforcement. Triggers on: check bundle size, analyze bundle, size diff, bundle impact, tree-shake."
+description: "Measure, diff, and gate JavaScript/TypeScript bundle size. Use when the user wants to check bundle size, analyze a bundle, asks what's the bundle impact of a change, or wants to tree-shake a dependency. Runs the repo's own size tooling first; covers raw/gzip/brotli snapshots per entry point, base-vs-branch diff reports, dependency attribution, tree-shaking validation, and CI budget enforcement. Triggers on: check bundle size, analyze bundle, bundle impact, tree-shake."
 ---
 
 # Bundle Analysis
@@ -12,6 +12,14 @@ regression is a real cost, so treat the number as a gated artifact.
 **Measure the built artifact, not a proxy.** A `package.json` version bump, a lockfile
 diff, or a bundler's own summary line can all disagree with the bytes on disk. Read the
 file. See [../../rules/evidence-discipline.md](../../rules/evidence-discipline.md).
+
+## 0. Use the repo's own size tooling first
+
+Look for size scripts before measuring anything yourself: `package.json` scripts and
+Make/Task targets named like `size`, `bundle-size`, `size-compare` or `size-limit`, or a
+`tooling/` package for it. If the repo has them, run them and report their numbers;
+they are the ones the team already reads. Steps 1–2 are the fallback for a repo with no
+size tooling. Steps 3–5 (attribution, tree-shaking, budgets) apply either way.
 
 Work these five capabilities as a workflow. Steps 1–2 need no bundler tooling.
 
@@ -119,9 +127,10 @@ Define budgets per entry point plus a total-gzip ceiling, then fail CI on regres
 ```
 
 Gate: measure (step 1), compare to the budget, exit non-zero when any entry or the total
-is over. Keep the gate under the 5-minute ceiling — it measures files, it does not
-rebuild the world. Run it in the pre-push hook AND CI, and read the exit code, not a
-summary line.
+is over. Keep the gate under the 5-minute ceiling (wrap it in `timeout 300`) — it
+measures files, it does not rebuild the world. Run it in the pre-push hook AND CI, and
+read the exit code, not a summary line. If the repo already gates size, extend that
+gate rather than adding a second one.
 
 Budget-picking rationale and a ready-to-run enforcement script:
 [references/size-budgets.md](references/size-budgets.md).

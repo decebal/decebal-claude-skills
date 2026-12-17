@@ -11,7 +11,7 @@ One PR, one commit, with evidence a reviewer can open.
    backend change, the PR body carries the commands run and their output, each labelled as
    observed with its `allstack check` receipt directory. The forge's `UNVERIFIED:` lines and
    prove-it's hand-checks go in the body as "Open questions" and "Verify by hand".
-3. **Open the PR** with a title in the repo's convention (see the org's notes, `repo-notes.md`, for ticket keys), a body
+3. **Open the PR** with a title in the repo's convention (the ticket key the repo's notes name, [repo-notes.md](repo-notes.md)), a body
    with a summary, a test plan of ticked checkboxes, and links to the ADR and the product-doc
    page it edits. Tick each item only after running it. pr-guard asks the user before a second
    open PR in the session. Before pushing, `git diff --stat origin/<trunk>...HEAD -- docs/` lists

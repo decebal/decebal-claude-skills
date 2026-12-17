@@ -5,7 +5,7 @@ The generator's output is testimony, and until this phase nothing read it. G7 is
 **What is audited: the files on disk**, after G6 wrote them — not the census in memory, not the plan.
 A check that passes against the intention and fails against the file has measured the wrong thing.
 
-**Five checks. All mechanical, zero agents.** Every one is cheap, and each corresponds to a way a
+**Seven checks. All mechanical, zero agents.** Every one is cheap, and each corresponds to a way a
 generated skill has been observed to go wrong.
 
 ---
@@ -93,7 +93,7 @@ drop, not a downgrade: the claim is usually true and always cheaper to bound tha
 | Shape | Why it stands |
 |---|---|
 | The quantifier is over a set the unit itself enumerates | "all four buckets are listed above" is its own evidence |
-| It is a `pass` or `ask` criterion in a hand-check | block two is criteria, not assertions |
+| It is a `pass` or `ask` criterion in a hand-check | a hand-check states criteria, not assertions |
 | The quantifier **is** the finding | "the rule enumerates its files by hand, so a sixth is invisible" — the absence is the defect, and it was reproduced |
 | It is a claim about the **emitted skill's own design**, not about a tree | "this skill never emits a duration" is a rule it imposes on itself, checkable by reading it |
 
@@ -145,6 +145,26 @@ marked.** A5 is what makes the marked version the path of least resistance.
 
 Each surviving marker carries the command that would settle it, so a reader can close it in one
 step instead of re-running the census.
+
+## A6 · Every seed applies to its pinned sha
+
+```
+idx=$(mktemp)
+GIT_INDEX_FILE=$idx git read-tree <sha>
+GIT_INDEX_FILE=$idx git apply --cached --check <eval_dir>/seeds/<seed>.diff
+rm "$idx"
+```
+
+A throwaway index outside the repo, so the working tree, the real index and the worktree list are
+untouched; `--check` writes nothing. A seed that does not apply makes `seeded_red` fail on the
+first run for a reason that has nothing to do with the reviewer, and the author learns to ignore
+that gate. Fix the seed against the pinned sha, or drop it and print which.
+
+## A7 · Every corpus unit resolves
+
+For each PR and docs unit, `git cat-file -e <base>^{commit}` and `git cat-file -e <head>^{commit}`.
+A unit whose commit is not local is an error in the runner, never a skip; here it is printed with
+the `git fetch` that brings it. Ids are unique: a duplicate id makes `--only` ambiguous.
 
 ---
 

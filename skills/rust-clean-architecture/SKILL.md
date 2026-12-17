@@ -1,6 +1,6 @@
 ---
 name: rust-clean-architecture
-description: Operationalizes clean-architecture layering for Rust workspaces — the dependency direction presentation → application → infrastructure ← domain, enforced as a test rather than a convention. Use when creating a new Rust file/module/crate and deciding its layer, reorganizing modules, splitting a god module, setting crate/module visibility, or doing an architecture review. Triggers on: "which layer does this go in", "clean architecture", "layer boundaries", "hexagonal/ports and adapters", "split this module", "god module", "pub or pub(crate)", "architecture test".
+description: Operationalizes clean-architecture layering for Rust workspaces — the dependency direction presentation → application → domain ← infrastructure, enforced as a test rather than a convention. Use when creating a new Rust file/module/crate and deciding its layer, reorganizing Rust modules, splitting a Rust god module, setting crate/module visibility, or doing a Rust architecture review. Triggers on: "which crate/module does this go in", "Rust clean architecture", "cargo workspace layering", "ports and adapters in Rust", "split this Rust module", "Rust god module", "pub or pub(crate)", "Rust architecture test".
 ---
 
 # Rust Clean Architecture
@@ -20,9 +20,10 @@ while docs called the fix unstarted) lives in
 ## The dependency direction
 
 ```
-presentation → application → infrastructure ← domain
- (handlers,      (services,    (persistence,     (entities,
-  CLI, HTTP)      use cases)    external I/O)      pure logic)
+presentation → application → domain ← infrastructure
+ (handlers,      (services,    (entities,    (persistence,
+  CLI, HTTP)      use cases)    pure logic,   external I/O,
+                                port traits)  port impls)
 ```
 
 Imports only ever point **inward/downward**. Domain imports nothing from the
@@ -141,8 +142,13 @@ Concrete Rust test names to copy:
 #[test] fn services_direct_infrastructure_imports_ceiling() { assert!(count_imports("crates/application/src", "infrastructure") <= 0); }
 #[test] fn presentation_must_not_import_infrastructure_directly() { /* route via a presentation::infra facade */ }
 #[test] fn persistence_layer_must_not_use_direct_file_writes() { assert_ceiling("std::fs::write|File::create", &ALLOWLIST); }
-#[test] fn new_source_files_must_not_carry_inline_test_modules() { /* see testing-gates.md */ }
+#[test] fn new_source_files_must_not_carry_inline_test_modules() { /* only if the repo keeps tests out of line */ }
 ```
+
+**Test placement follows the repo.** If the repo keeps unit tests inline
+(`#[cfg(test)] mod tests`), do that. Only when the repo shows no convention,
+default to sibling `foo_tests.rs` files plus `tests/` (see
+[../../rules/testing-gates.md](../../rules/testing-gates.md)).
 
 Implement with `walkdir` + a substring/regex scan over `.rs` files, or a plain
 `grep` shell gate. Keep the allowlist a `const` array in the test so adding to it is

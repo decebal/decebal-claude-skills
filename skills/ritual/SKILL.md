@@ -43,8 +43,9 @@ step. Without `cos`, read the epic: `cn show <epic> --toon` and
 
 `drift` means the design changed after approval: go back to Spec for a new review and approval.
 
-A bug fix with a clear reproduction skips Think and Spec: investigate with
-`systematic-debugging`, then Build. A one-line or mechanical change needs no flow at all.
+A bug fix with a clear reproduction skips Think and Spec: investigate as the
+`debugging-discipline` rule says (instrument first, revert a failed fix before the next),
+then Build. A one-line or mechanical change needs no flow at all.
 
 Report the step in one line before acting: `ritual: <repo> <epic> is at <step> because <fact>`.
 
@@ -210,9 +211,10 @@ on top. Read [graph.md](references/graph.md) before cutting beads, and use the r
 
 ## Repository notes
 
-Repositories differ in version pins, ticket keys, release paths and CI-only steps. Keep those
-facts per organisation in `references/<org>.md`, shaped as [repo-notes.md](references/repo-notes.md)
-describes, and read it before Build or Ship.
+Repositories differ in version pins, ticket keys, release paths and CI-only steps. Those facts
+live in the repo itself: its `CLAUDE.md` (or `AGENTS.md`) and `.claude/rules/`. Read them before
+Build and before Ship; they win. What they should record, and what to do when a fact is missing:
+[repo-notes.md](references/repo-notes.md).
 
 ## Where a flow lives
 

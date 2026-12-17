@@ -16,6 +16,19 @@ that ran zero tests is not a pass — read the count, not the badge).
 
 Verified against Bun 1.3.14. Run everything with `bun` / `bunx`, never npm/npx.
 
+## 0. Follow the repo first
+
+Before writing a test, open two or three existing ones and the test script in
+`package.json`, and follow what they do: the runner and how it is invoked (`bun test`,
+or a script such as `bun scripts/run-tests.ts`), the file suffix (`*.test.ts`,
+`*.unit.ts`, …) and the mock library (Bun's `mock`, Sinon, …). The repo's convention
+wins over the defaults below; the Bun-specific traps still apply.
+
+Then read the reference that matches the repo, and only that one:
+
+- `turbo.json` at the root → [references/turborepo.md](references/turborepo.md)
+- `fastify` in `package.json` → [references/fastify.md](references/fastify.md)
+
 ## 1. Organize
 
 Import from `bun:test`. Colocate as `*.test.ts` / `*.spec.ts` next to source, or under
@@ -134,34 +147,15 @@ When any threshold is unmet, `bun test` **exits non-zero** — verified: it fail
 which is what makes it a real gate rather than a report. Because a green CI badge on a
 free-plan repo may not block a merge (see
 [../../rules/testing-gates.md](../../rules/testing-gates.md)), wire `bun test --coverage`
-into the pre-push hook, not CI alone.
-
-### Turborepo caching
-
-Cache the test task so unchanged packages don't re-run. Coverage output is an artifact,
-so declare it as an output or Turbo will cache an empty result:
-
-```json
-{
-  "tasks": {
-    "test": {
-      "dependsOn": ["^build"],
-      "outputs": ["coverage/**"],
-      "cache": true
-    }
-  }
-}
-```
-
-Run with `bunx turbo run test`. Turbo keys the cache on file hashes + task inputs; a hit
-replays stdout and the `coverage/` dir without spawning Bun. Add env vars the tests read
-to `globalEnv`/`env` so a cache hit can't mask an env-dependent result — the same
-"absence that looks like a pass" trap as above.
+into the pre-push hook, not CI alone. In a Turborepo repo, see
+[references/turborepo.md](references/turborepo.md) for caching the test task.
 
 ## Depth
 
 - **Mocking** — `mock()`, `spyOn`, `mock.module`, and the clear/reset/restore
   distinctions (they are not interchangeable): [references/mocking.md](references/mocking.md).
-- **Integration** — HTTP against `Bun.serve`, Fastify `app.inject()`, DB/service mocking,
-  per-test `process.env` isolation, all kept un-hangable:
+- **Integration** — HTTP against `Bun.serve`, DB/service mocking, per-test
+  `process.env` isolation, all kept un-hangable:
   [references/integration.md](references/integration.md).
+- **Repo-specific** — [references/turborepo.md](references/turborepo.md) (repos with
+  `turbo.json`), [references/fastify.md](references/fastify.md) (repos on Fastify).

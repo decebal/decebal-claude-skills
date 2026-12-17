@@ -9,6 +9,11 @@ The unit of a deploy is a **revision**: an immutable snapshot of image + config.
 You never mutate a revision — you create a new one and shift traffic to it. That
 single fact drives both the deploy flow and the rollback flow below.
 
+**Show any command that changes cloud state and wait for the user's go before
+running it** — deploys, traffic moves, IAM bindings, build triggers, log-based
+metrics, and anything else that mutates. Print it in full with the values filled
+in. Read-only commands (`describe`, `list`, `logging read`) run without asking.
+
 Set these once so every command is copy-pasteable:
 
 ```bash
@@ -18,6 +23,32 @@ REPO=app                              # Artifact Registry repo
 SERVICE=api
 IMAGE="$REGION-docker.pkg.dev/$PROJECT/$REPO/$SERVICE"
 ```
+
+Tag images with the commit. Print it, then set it — two commands, no command substitution:
+
+```bash
+git rev-parse --short HEAD
+SHA=<the short sha printed above>
+```
+
+## 0. Who owns the service? Check before any imperative command
+
+If the service is declared in Terraform (`google_cloud_run_v2_service` in the
+repo's `infra/`/`terraform/`), Terraform owns its config **and its traffic
+split**. Then:
+
+- An imperative `gcloud run deploy` / `services update` creates **drift**: the
+  next `terraform plan` shows a diff, and the next `terraform apply` puts the
+  declared image, env and traffic back — silently undoing your change.
+- Deploys, config changes and rollbacks go through the Terraform route (change
+  the image tag or `traffic` block, plan, apply through the repo's pipeline), or
+  through whatever CI deploys the image, not from a laptop.
+- If the repo deliberately lets CI set the image outside Terraform, it will say so
+  (e.g. `lifecycle { ignore_changes = [template[0].containers[0].image] }`). Read
+  it; do not assume.
+
+The `gcloud` commands below are the loop for a service `gcloud` owns, and the
+read-only verify steps apply either way.
 
 ## 1. Build & push (Artifact Registry)
 
@@ -35,7 +66,7 @@ WORKDIR /app
 COPY package*.json ./
 RUN npm ci
 COPY . .
-RUN npm run build && npm prune --production
+RUN npm run build && npm prune --omit=dev
 
 # ---- runtime ----
 FROM node:20-slim
@@ -56,15 +87,15 @@ gcloud artifacts repositories create "$REPO" \
   --repository-format=docker --location="$REGION" --project="$PROJECT"
 
 # Build + push in one step, tagged with the commit for traceability
-gcloud builds submit --tag "$IMAGE:$(git rev-parse --short HEAD)" --project="$PROJECT"
+gcloud builds submit --tag "$IMAGE:$SHA" --project="$PROJECT"
 ```
 
 Local Docker alternative (authenticate the daemon to Artifact Registry first):
 
 ```bash
 gcloud auth configure-docker "$REGION-docker.pkg.dev"
-docker build -t "$IMAGE:$(git rev-parse --short HEAD)" .
-docker push "$IMAGE:$(git rev-parse --short HEAD)"
+docker build -t "$IMAGE:$SHA" .
+docker push "$IMAGE:$SHA"
 ```
 
 **Cloud Build trigger** (CI on push). `cloudbuild.yaml` uses substitution
@@ -99,9 +130,12 @@ gcloud builds triggers create github \
 
 ## 2. Deploy
 
+On a Terraform-managed service, skip to the Terraform route in step 0; this
+command would drift it.
+
 ```bash
 gcloud run deploy "$SERVICE" \
-  --image="$IMAGE:$(git rev-parse --short HEAD)" \
+  --image="$IMAGE:$SHA" \
   --region="$REGION" --project="$PROJECT" \
   --service-account="$SERVICE@$PROJECT.iam.gserviceaccount.com" \
   --cpu=1 --memory=512Mi --concurrency=80 \
@@ -184,9 +218,9 @@ gcloud run revisions list --service="$SERVICE" --region="$REGION" \
   --format='table(metadata.name, status.conditions[0].status, spec.containerConcurrency)' \
   --limit=5
 
-# Smoke the live URL
-URL=$(gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)')
-curl -fsS "$URL/healthz"
+# Smoke the live URL: print it, then curl it
+gcloud run services describe "$SERVICE" --region="$REGION" --format='value(status.url)'
+curl -fsS "<the URL printed above>/healthz"
 ```
 
 A deploy is done when the **new** revision name appears in `status.traffic` at the
@@ -209,6 +243,14 @@ gcloud run services update-traffic "$SERVICE" --region="$REGION" \
 
 # Re-verify with the step-3 describe — confirm the good revision now owns 100%
 ```
+
+**When Terraform owns traffic, this is an emergency stop, not the rollback.** The
+next `terraform apply` restores the declared `traffic` block and re-routes to the
+bad revision. Land the rollback in Terraform too: pin the `traffic` block to the
+good revision (`type = "TRAFFIC_TARGET_ALLOCATION_TYPE_REVISION"`, `revision =
+"api-00042-abc"`, see [references/terraform.md](references/terraform.md)) or
+revert the image tag, then plan and apply through the repo's pipeline. Until that
+lands, tell whoever runs `apply` next.
 
 Pin traffic to explicit revisions (not `--to-latest`) in production so a stray
 `gcloud run deploy` cannot silently take 100% before you have verified it.

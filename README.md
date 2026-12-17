@@ -13,11 +13,8 @@ This repo captures patterns and configurations used across 25+ projects spanning
 ├── skills/                     # Complete local skill collection (SKILL.md + references)
 │   ├── blog-image/             # Screenshot → web-optimized hero/OG WebP + branded OG card (Pillow, bundled scripts)
 │   ├── brainstorming/          # Creative design exploration
-│   ├── bun-development/        # Bun runtime guide
-│   ├── create-plans/           # Hierarchical project plans (/create-prompt, /run-prompt)
 │   ├── dev-browser/            # Browser automation (Playwright)
 │   ├── docker-expert/          # Docker optimization & security
-│   ├── feature-spec/           # PRDs, requirements, scope (42 rules)
 │   ├── find-skills/            # Skill discovery & install
 │   ├── forge-prove-it/         # Census a repo's gates → write it a prove-it reviewer
 │   ├── hc-orchestrate/         # Default delegation: 2-4 hc sessions, roles, worktrees, briefs, recovery (+ 6 refs)
@@ -27,7 +24,6 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── rust-quality/           # Workspace clippy/unsafe/rustdoc lint gates + cargo sort
 │   ├── integration-test/       # Audit coverage; write un-hangable cross-boundary tests
 │   ├── arch/                   # C4 architecture diagrams in MermaidJS
-│   ├── systematic-debugging/   # Structured diagnose-before-fix workflow (+ 4 refs)
 │   ├── bun-testing/            # bun:test — mocking, snapshots, coverage, integration
 │   ├── monorepo-expert/        # Turborepo + Bun workspaces: pipeline, cache, filters
 │   ├── bundle-analysis/        # Bundle size: snapshot/diff/budget, tree-shaking
@@ -35,7 +31,6 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── elixir-expert/          # Phoenix/OTP: supervision, Rustler NIFs, Ecto (+ 2 refs)
 │   ├── fastify-expert/         # Fastify APIs: plugins, hooks, JWT, inject() tests (+ 2 refs)
 │   ├── gcp-cloudrun/           # Cloud Run deploy/rollback, Terraform, cold-start (+ 2 refs)
-│   ├── explain-module/         # Structured module explanation: file:line + Mermaid (+ 2 refs)
 │   ├── perf-review/            # App-level hot-path performance review (+ 4 refs)
 │   ├── wasm-development/       # WASM: Emscripten + wasm-pack, JS boundary, opt (+ 5 refs)
 │   ├── protobuf-grpc/          # protobuf-es/buf, envelope encryption, compat (+ 5 refs)
@@ -57,8 +52,6 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── notion-database/        # Rows as pages, irreversible schema ops, filters views discard
 │   ├── notion-preview/         # Review a page as HTML (Previous/Proposed/Diff) before writing (+ css/shell/example)
 │   ├── notion-diagram/         # Inline-SVG HTML blocks via create-attachment → <embed> (+ template)
-│   ├── skill-creator/          # How to author skills
-│   ├── typescript/             # TS optimization (42 rules)
 │   └── web-video/              # Screen recording → web-ready H.264 demo (+ poster/GIF) via ffmpeg (bundled script)
 ├── rules/                      # Portable rule fragments — @-import into any CLAUDE.md
 │   ├── git-discipline.md       # Dead-branch guard, squash merges, branch/push rules
@@ -135,7 +128,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 | **Portable Rules** | [rules/README.md](rules/README.md) | 22 stack-agnostic rule fragments, each with the incident that produced it; file-type rules load only when a matching file is read |
 | **Gates** | [gates/README.md](gates/README.md) | The tooling the rules reference — hooks, scope classifier, drift check |
 | **Getting Started** | [configs/settings.json](configs/settings.json) | Global settings with extended thinking, LSP, status line |
-| **Skills (full source)** | [skills/](skills/) | 73 skills with SKILL.md + all reference files |
+| **Skills (full source)** | [skills/](skills/) | 65 skills with SKILL.md + all reference files |
 | **CLAUDE.md Templates** | [templates/](templates/) | Battle-tested templates for different project types |
 | **Skills Guide** | [skills-guide/overview.md](skills-guide/overview.md) | Skills inventory, authoring guide, PRD → beads pipeline |
 | **MCP Servers** | [docs/mcp-servers.md](docs/mcp-servers.md) | GitHub, Linear, Slack, Supabase, Firebase, and more |

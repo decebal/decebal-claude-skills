@@ -22,11 +22,30 @@ survive into the emitted copy:
 
 Drop either and what remains is a linter with worse recall.
 
+A third property keeps it worth reading: **the verdict is biased to green.** It answers *can this
+merge?*, and only two things make the answer no (§Verdict). A reviewer that turns everything it
+noticed into red or yellow is answering a different question, and its readers learn to merge past
+it. On one production repo, 13 of 15 prove-it verdicts on PRs that later merged were red or
+yellow before this rule.
+
+## Running the review — portable
+
+- **Run it in a fresh session, independent of the PR's author.** A session that wrote the change
+  carries the author's reading of it, and reviews the intent instead of the diff. On one
+  production repo, a fresh-context review found a docs index with 229 duplicated rows that CI
+  and the author had both missed.
+- **Re-read every status claim against the current trunk, not the PR's base.** "X is not wired
+  yet", "Y still has the bug": the trunk may have moved since the PR branched, and line numbers
+  in the PR body drift with it. Grep the symbol on `origin/{{trunk}}` before repeating the claim.
+- **Concurrent reviews share one build gate.** When several reviews run at once, at most one runs
+  the full build or test gate; the others read its result or route the gate to a hand-check. N
+  reviews each compiling the tree on one machine slow every one of them and time out the gate.
+
 ## The phase pipeline — portable, verbatim
 
 | Phase | Mechanical / judged | Agents |
 |---|---|---|
-| 0 — Frame: range, liveness, claims, hunk coverage | mechanical + one echo | 0 |
+| 0 — Frame: range, liveness, claims, hunk coverage, **risk tier** | mechanical + one echo | 0 |
 | 1 — Ledger + owned probes | fully mechanical | 0 |
 | 1.5 — Size the run, a decision router advising | mechanical + one router call | 0 |
 | 2 — Lenses, gated by diff surface | judged | 0 inline; 1 per triggered lens when sized `fan-out` |
@@ -39,6 +58,31 @@ Drop either and what remains is a linter with worse recall.
 delta.** No counts are stored anywhere in the emitted skill. A stale inventory is the defect this
 whole approach exists to catch, and shipping one would be that defect wearing a review badge.
 
+### Depth — risk first, then size
+
+**Phase 0 maps every changed path to a tier, reading the tree at the PR head.** The tier list in
+the emitted skill names *what* each tier holds (a guard by the rule or gate that defines it, a
+directory by its role); which paths fall in it is resolved against the tree at review time, never
+copied from a dated census. Where the census and the tree disagree, the tree wins.
+
+| Tier | Holds | Lenses and probes |
+|---|---|---|
+| **guarded** | `{{guarded_set}}`: the security and crypto guards this repo names, and the paths that implement them | every triggered lens at full depth; the probes they name |
+| **runtime** | all other source, infra, CI, hooks, scripts, and the reviewer's own files | the lenses the diff triggers; their probes |
+| **light** | docs, examples, test-only changes: `{{light_set}}` | claims, plus L4 P10 on the doc's most concrete instruction (does following it fail?). No probes, no build |
+
+The highest tier of any changed path is the review's ceiling; each file is reviewed at its own
+tier. **Inside the ceiling, the diff's size trims the work**: a lens runs only on what the diff
+touches, and a small diff gets a short report. A **light** review prints the verdict, `NOTES`
+and the `LENSES` line, about `{{light_line_cap}}` lines in all (one production repo: 12). Treat the
+cap as a band, not a hard line: report length varies a lot from run to run
+(`{{eval_dir}}/README.md`, §Variance).
+
+**Read the changed files. Open a file the diff does not change only to settle a finding already
+held** (a caller of a changed signature, the twin of a changed client, the producer of a new
+message type), and say which. Walking call chains or sibling code to look for new findings is
+not part of the review; L2's bounded sibling read is the one exception.
+
 **Phase 1.5 sizes the run to the change's risk, never to the lens table.** One refuter agent
 per lens on a small PR re-reads the same diff six times to settle what four greps settle; a user
 stopped exactly that run. Two sizes, portable:
@@ -48,8 +92,8 @@ stopped exactly that run. Two sizes, portable:
 | `inline` (default) | The main thread attacks the 3–5 highest-risk hops the selected lenses name (removed-symbol callers, the runtime source of a config value, a gate's enforcement point, a new state's lifecycle triggers) with grep and file reads, and kills its own suspicions with evidence. No agents. | every run, unless the row below applies |
 | `fan-out` | one refuter agent per selected lens, then counter-refuters | `--deep`, or the router allows a subagent **and** the inline pass left a claim unsettled |
 
-`{{router}}` — filled by G0. When a decision router is installed (the `jev-decision-layer` skill
-and its `route` command), the emitted skill asks it before any agent is spawned, with a `goal`
+`{{router}}` — filled by G0. When a decision router is installed (a `route` command
+your team provides), the emitted skill asks it before any agent is spawned, with a `goal`
 that names no repository, customer, path or diff line, and maps its action:
 
 | Router action | The emitted skill does |
@@ -57,7 +101,7 @@ that names no repository, customer, path or diff line, and maps its action:
 | `reuse_cache` | a review already exists at this head; print it and stop |
 | `allow_subagent` | `fan-out` allowed, for the unsettled claims' lenses only |
 | `stop_retry` | do not re-run the failed lens set; route its claims to the hand-checks |
-| `ask_human` | ask before posting |
+| `ask_human` | stated in the header; posting asks as it always does |
 | anything else | stay `inline` |
 
 The router is advisory: a size that differs from its action is stated in one header line, and a
@@ -122,9 +166,12 @@ while costing a full context; a lens stubbed out with a reason is honest and fre
 | **L5 wiring** | the missing hop, in **both** directions | a multi-step registration chain exists | G2 + G4 |
 | **L6 second item** | the 2nd iteration, the failing element, the concurrent run, the abort | **always**, unless the repo has no loop, queue or state machine anywhere | portable + G4 |
 
-**Lens selection errs toward including a lens.** A skipped lens costs nothing and finds nothing; a lens
-that should have run costs a defect. Selecting a lens decides what is attacked; Phase 1.5
-decides whether an agent does it.
+**A lens runs only when the diff triggers it, at the tier of the paths it touches.** Where it is
+unclear whether the diff triggers a lens, include it: a lens that should have run costs a defect.
+But a lens with no trigger in the diff is skipped, not run "to be safe"; running all six on every
+diff is what made one production repo's reports median 48 lines before tiering and 16 after.
+Selecting a
+lens decides what is attacked; Phase 1.5 decides whether an agent does it.
 
 **L6's trigger is deliberately the widest.** Not just loops, queues and batches — *any state
 decision*: a function returning one of several states, a status enum, an early-return guard, an
@@ -133,8 +180,10 @@ L6 is still the only lens that asks the question that matters there — *which s
 branch and never leave it?* Narrow the trigger to the obvious tokens and the highest-yield lens
 skips the diffs it was written for.
 
-**Print the skipped lenses and why.** A silently skipped lens is indistinguishable from one that
-found nothing, which is the failure the whole design is built against.
+**Print the skipped lenses and why, in one line** (`LENSES  L1 L4 applied · L2 L3 L5 L6 skipped:
+no new symbol, no guard file, no wiring, no loop`). A silently skipped lens is indistinguishable
+from one that found nothing, which is the failure the whole design is built against; one line is
+enough to make it visible.
 
 ### L6, the four questions — portable, verbatim
 
@@ -234,77 +283,137 @@ their meanings: a classifier emitting `SCOPE-api` while the hook tests for
 | 6 | **Direction lives in the command, not the brief.** A grep matching `[+-]` matches both directions identically; pair the tuples by key and compare, or the detector is a coin flip dressed as a check. |
 | 7 | **Distrust prose, trust config.** Re-grep every cited symbol before a finding rests on it. A stale line number in a rule doc is doc drift, **never** a code finding. |
 | 8 | **A gate's own warning is a lead, never a finding.** Verify against the tree; name which gate you distrusted. |
-| 9 | **rock / sand / water.** Only `rock` is a defect. `sand` is a hand-check carrying a pass criterion. Never a number, never a duration. |
+| 9 | **rock / sand / water.** Only `rock` is a defect. `sand` is a note carrying a pass criterion, or, for a suspected blocker, the 🟡 line with the check that settles it. Never a number, never a duration. |
 | 10 | **Sanctioned shapes carve out.** `{{sanctioned_moves}}` — the repo's own prescribed moves are findings only under a named extra condition. |
 | 11 | **Environment is not a defect.** An unreachable service, a missing fetched asset, a cold build, a fresh checkout. **An unavailable tool is a connection failure, never evidence of absence.** |
 | 12 | **A subagent's report is testimony.** Re-read every cited `file:line` at HEAD; a citation that does not say what the finding claims drops it, and **the drop is printed**. Cross-agent agreement gives **no** confidence boost. |
 | 13 | **Self-consistency.** Ships no gate script and runs no build. A skill that detects unwired gates must not become one. A probe that earns permanence gets promoted to a real gate and wired in, in the same change. |
 | 14 | **The orchestrator's own prose is testimony too.** Phase 5.5 reads it: a quantifier carries the command that establishes it, or is **rewritten to the bounded observation and the rewrite printed**. |
+| 15 | **A suspicion resting on code the review has not read is a note, never 🟡.** Read the code if you can; if you cannot, it stays a note. On one production repo a suspicion about how a dev host was defined, in a file outside the diff, left one PR yellow in two of four replays; at the reviewed commit the suspicion was false. |
 
 ## Output — portable, order is load-bearing
 
-| # | Block | Prints when |
-|---|---|---|
-| 0 | header | always |
-| 1 | `CLAIMS` + `UNCLAIMED HUNKS` | always |
-| 2 | `VERIFY BY HAND` | **always** — "0 items, no hand-check owed" is a real outcome |
-| 3 | `FINDINGS` | when any survived |
-| 4 | `ATTACKS TRIED` | always |
-| 5 | `LEDGER` | always |
-| 6 | `CONSIDERED AND DROPPED` | always |
-| 7 | `NEXT` | when there is a finding worth tracking |
-| 8 | `SELF-AUDIT` | always |
+| # | Block | guarded / runtime | light |
+|---|---|---|---|
+| 0 | header + **verdict** | always | always |
+| 1 | `NOTES` | when any; at most 5, then `+N not shown` | same, inside the line cap |
+| 2 | `CLAIMS` + `UNCLAIMED HUNKS` | always; `UNCLAIMED HUNKS` only when there are any | not printed |
+| 3 | `TICKET vs PR` | when the PR names a ticket whose acceptance criteria the reviewer can read | same |
+| 4 | `FINDINGS` | one per blocker, in the full shape below | — |
+| 5 | `LENSES` | always, one line: applied, skipped with the reason | always |
+| 6 | `CONSIDERED AND DROPPED` | when non-empty, each with the citation that killed it | not printed |
+| 7 | `LEDGER` footer | only when the verdict or a dismissal rests on what CI or branch protection enforces, or the PR changes a workflow, hook or check | same |
+| 8 | `SELF-AUDIT` | one line | one line |
 
-`VERIFY BY HAND` is **block two** — never last, never elided, never summarised into "and run the
-tests". `ATTACKS TRIED` and `CONSIDERED AND DROPPED` print even when empty, because an
-under-reporting panel must be **visible** rather than indistinguishable from a clean diff.
+**The review prints to the terminal. Posting it to the forge (a PR review or comment) always
+asks first**, whatever the router said and whatever flags were passed: print the exact text,
+ask, and post only on an explicit yes. A posted review speaks for a person to their teammates.
+
+`LENSES` prints on every review, because an under-reporting panel must be **visible** rather than
+indistinguishable from a clean diff; one line naming what was applied and what was skipped does
+that. A block with nothing in it is left out, except the verdict and `LENSES`.
 
 These blocks are the **terminal report**. A posted review is built from the same content in a
 different shape (`host-differences.md` § 3): "always print" is met there by one collapsed panel
 record, not by pasting every block into the review body.
 
 Per claim: `HOLDS` · `REFUTED` · `UNVERIFIABLE HERE` · `NOT A CLAIM`.
-**Verdict** — the first line of every review, terminal and posted alike. It answers one
-question, *can this merge?*, and is exactly one of:
+
+### Verdict — green is the default
+
+The first line of every review, terminal and posted alike. It answers one question, *can this
+merge?*, and is exactly one of:
 
 ```
-🔴 DON'T MERGE — <n> thing(s) broken, fix on this PR
+🟢 MERGE: does what it says
+🔴 DON'T MERGE: <n> blocker(s), fix on this PR
   1. <what breaks, for whom, in plain words>
-🟡 MERGE AFTER CHECK — <n> thing(s) nobody tested
-  1. <what to check, in plain words>
-🟢 MERGE — does what it says
+🟡 SETTLE FIRST: <n> suspected blocker(s) this review could not settle
+  1. <the one check that settles it, and what it shows if the blocker is real>
 ```
 
-- 🔴 when any defect finding stands (`BLOCKS-CLAIM` or `SILENT-RISK`).
-- 🟡 when none does, but an **outstanding** hand-check or a `WRONG-PLANE` finding remains.
+**Only two things are blockers**, and only a blocker moves the verdict off green:
+
+- `BLOCKS-CLAIM`: the PR's own claim fails on its main path at the head. A check the PR adds that
+  skips the case it names, or never runs where the PR says it runs, fails its claim. An edge case,
+  a failure path, a future regression or a reader following a stale doc is not the main path.
+- `BREAKS-GUARD`: a guard in `{{guarded_set}}` regresses or stays open on the path the PR
+  touches: a check weakened, an allowlist or exception grown, an algorithm or claim no longer
+  verified, a role able to send or read what it must not, a secret or internal host now shipped.
+
+Then:
+
+- 🔴 when a `rock` blocker stands.
+- 🟡 when none does, but a suspected blocker is `sand` **and a line the review read is the
+  evidence for it**. Name the blocker it would be, quote the line, and give the one check that
+  settles it. A suspicion resting on code the review could not see is a note (discipline 15).
 - 🟢 otherwise.
 
-Each numbered line names the consequence ("consumers lose the types for `capture/`"), never the
-method: no lens names, no consequence tags, no confidence tier, no file paths. Those belong in
-`FINDINGS`. A reader who stops after the verdict must know what to do.
+Everything else is a **note** listed under the verdict, and never moves it: `SILENT-RISK` (works
+now, the next regression is invisible), `WRONG-PLANE` (works, will need re-landing elsewhere),
+routine hand-checks, and every other `sand` item with its pass criterion. A doc that contradicts
+itself, two literals that could drift, a test asserting a copy of the code, an unrun release
+build: notes. `water` is not printed. No nits: wording, naming, comment text and scope remarks are
+not notes; a doc line is a note only when following it makes a reader do something that fails.
 
-The method words were the verdict until 2026-10-22, and neither reading survived contact with
-readers. A bare `CLAIM REFUTED` was taken as "close this PR" on a review where two of three claims
-held (2026-10-20); with `— fix on this PR` appended, the person the review was for still could not
-say what the status meant.
+The guarded set is the repo's own, from the census: the security and crypto guards its rule
+files, gates and instruction files name. Example, from one production repo's
+reviewer: the wire format and both of its clients, a verdict contract with a partner service,
+what the published SDK tarball ships, auth and the session JWT, relay and role checks, signing
+keys. A repo whose census names no guard ships `BLOCKS-CLAIM` as the only blocker and an
+`UNVERIFIED:` line for the guarded set.
+
+**Why green is the default.** On one production repo, 13 of 15 prove-it verdicts on PRs that
+later merged were red or yellow. Replaying the skill on the 12 corpus PRs with no real blocker, 1
+came back green before the rule and 12 of 12 after, while all 5 seeded blockers stayed red.
+A verdict that is red for a `SILENT-RISK` is red on most PRs, and readers stop reading it.
+
+Each numbered verdict line names the consequence ("a guest can forge the host's participant
+list"), never the method: no lens names, no consequence tags, no `rock`/`sand`, no file paths.
+Those belong in `FINDINGS`. A reader who stops after the verdict must know what to do.
 
 Write the whole summary terse: fragments fine, no articles or filler, technical terms, paths and
-error text exact. One idea per line; an empty section is one line ("none").
+error text exact. One idea per line.
 
-**Hand-checks carry two counts, and only one gates the verdict:**
+### Findings and notes
 
-- **outstanding** — the panel could not settle a claim. This is the signal, and it is what
-  🟡 counts.
-- **routine** — owed because no check watches this path. Never gates the verdict.
+One concern, one item. A defect that shows in several places is one finding naming every
+location. A concern raised as a finding is never also listed as a hand-check.
 
-Collapse them and 🟢 becomes unreachable for any diff on an unwatched path, block two
-prints forever, and the reader learns to skip the one block that matters.
+**A blocker, in full** (one inline comment when posting, anchored on the line that carries it):
 
-Every finding carries a **consequence**, judged against *what breaks, and when*:
-`BLOCKS-CLAIM` (a claim's own path fails now) · `SILENT-RISK` (works now, the next regression is
-invisible) · `WRONG-PLANE` (works, will need re-landing elsewhere).
+```
+[L<n> <lens>] <BLOCKS-CLAIM | BREAKS-GUARD> · rock
+Claim:      <the claim this refutes, or the guard that regresses>
+Path:       <concrete inputs or state → wrong outcome>
+Evidence:   <file:line at head, quoted>
+Fix:        <one line>
+```
 
-**Hand-check item shape — all fields resolve, or the item is refused:**
+**A note** is one line: `file:line`, and what to change or check. Most useful first.
+
+### TICKET vs PR
+
+When the PR names a ticket and its acceptance criteria are readable, one row per criterion:
+
+```
+TICKET vs PR  <ticket id>
+  <criterion, as the ticket words it>   met | partly | not met   <file:line, or the check that shows it>
+```
+
+A criterion `not met` on the PR's main claim is a `BLOCKS-CLAIM` candidate and goes through the
+same kill step as any finding; `partly` and the rest are notes. The table is the ticket's length,
+not the review's, so it does not count toward the light-review line cap.
+
+### Hand-checks
+
+A hand-check is listed only when it is the cheapest way to settle a claim of this PR. The one that
+settles a suspected blocker is the 🟡 line; any other is a note. A check owed only because no gate
+watches the path is not listed: listing it makes every diff on an unwatched path carry the same
+items forever, and the reader learns to skip them.
+
+**Hand-check item shape, when a note or a 🟡 line needs the full route — all fields resolve, or the
+item is refused:**
 
 ```
 N. <claim-id | gate-id> · <what to verify>
@@ -317,8 +426,12 @@ N. <claim-id | gate-id> · <what to verify>
    ask    <the substitute question, when `then` has no runbook>
 ```
 
-**Cap the hand-check list at 6, ranked by claim-criticality**, and print `+N routed, not shown`
-when it truncates. A list of twelve is a list of zero, and a silent cap is a silent drop.
+## Changing the emitted skill
+
+The emitted skill ships with a replay evaluator in `{{eval_dir}}/`, written by G6 from the forge's
+`references/replay-evaluator.md`. A change to its verdict rule, tiers, caps or wording is measured
+with it, against several samples per unit and before and after on the same corpus, before it
+lands. One run of one unit is noise.
 
 ## Two things the emitted output never contains
 

@@ -43,7 +43,7 @@ on its own judgment and reports `decide: unavailable`.
 | Tool | Install | Check |
 |---|---|---|
 | Claude Code | [setup docs](https://code.claude.com/docs/en/setup) | `claude --version` |
-| Skills | from this repo: `cp -R skills/<name> ~/.claude/skills/<name>` for `ritual`, `ritual-full`, `semantic-isa`, `pr-proof`, `systematic-debugging`, `forge-prove-it` (and `ui-refinement` for interface work) | the six folders exist under `~/.claude/skills/` |
+| Skills | from this repo: `cp -R skills/<name> ~/.claude/skills/<name>` for `ritual`, `ritual-full`, `semantic-isa`, `pr-proof`, `forge-prove-it` (and `ui-refinement` for interface work) | the five folders exist under `~/.claude/skills/` |
 | claude-guard and skillsync | `cargo install --path gates/rust/claude-guard`, `cargo install --path gates/rust/skillsync`, then `skillsync hooks install` | `command -v claude-guard`; `grep -cE 'claude-guard (infra-guard\|bash-hygiene)' ~/.claude/settings.json` prints 2 or more |
 | graphify skill | `graphify install` | `/graphify` is listed in Claude Code |
 
@@ -55,7 +55,7 @@ older than #97 still denies `cn approve`; rebuild from `main`.
 | Tool | Install | Check |
 |---|---|---|
 | Codex CLI | [Codex docs](https://developers.openai.com/codex/cli) | `codex --version` |
-| Skills | from decebal-codex-skills: copy or symlink `skills/<name>` into `~/.agents/skills/` for `ritual`, `ritual-full`, `semantic-isa`, `pr-proof`, `systematic-debugging`, `forge-prove-it` | the six folders exist under `~/.agents/skills/` (or the repo's `.agents/skills/`) |
+| Skills | from decebal-codex-skills: copy or symlink `skills/<name>` into `~/.agents/skills/` for `ritual`, `ritual-full`, `semantic-isa`, `pr-proof`, `forge-prove-it` | the five folders exist under `~/.agents/skills/` (or the repo's `.agents/skills/`) |
 | codex-guard | from decebal-codex-skills: `cargo install --path gates/rust/codex-guard`, then register the hooks as its `configs/hooks.json` shows in `~/.codex/hooks.json` and trust them | `command -v codex-guard`; `~/.codex/hooks.json` names `codex-guard infra-guard`, `bash-hygiene` and `pr-guard` |
 | graphify for Codex | `graphify codex install` in the repo | the repo's `AGENTS.md` has graphify's section |
 

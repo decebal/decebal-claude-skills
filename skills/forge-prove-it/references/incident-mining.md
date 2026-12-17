@@ -121,7 +121,7 @@ git log --format='%h' --since=18.months -- <file> | wc -l
 ## Source 3 · Decision and report directories
 
 ```
-git ls-files 'docs/decisions/**' 'docs/adr/**' 'docs/reports/**' 'docs/postmortems/**' 'rfcs/**'
+git ls-files 'docs/decisions/**' 'docs/adr/**' 'docs/concepts/adr/**' 'docs/reports/**' 'docs/postmortems/**' 'rfcs/**'
 git grep -lE '^#+ *(Consequences|Decision|Status)' -- docs
 ```
 

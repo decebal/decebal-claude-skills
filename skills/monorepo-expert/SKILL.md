@@ -5,10 +5,9 @@ description: Interactive Turborepo + Bun workspace development — task pipeline
 
 # Monorepo Expert (Turborepo + Bun)
 
-Interactive companion to the static `templates/monorepo.md`. That template gives a
-project its structure; this skill tells you what to DO when the pipeline, cache, or
-workspace graph misbehaves. Bun is the only package manager here — `bun` / `bunx`,
-never `npm`/`pnpm`/`npx`.
+What to DO when a Turborepo pipeline, cache, or workspace graph misbehaves. The
+examples use Bun (`bun` / `bunx`); in a repo whose lockfile names another package
+manager, substitute it (`pnpm dlx turbo`, `npx turbo`).
 
 ## 0. Orient first
 
@@ -94,8 +93,18 @@ Turbo hashes a task's inputs (files + `env` + `dependsOn` outputs) and, on a hit
 - **Shared tooling is a package, not copy-paste.** A `@repo/tsconfig` (base
   `tsconfig.json` others `extends`), a `@repo/biome-config`, a `@repo/env` — each is a
   private package the apps depend on, so one edit propagates and Turbo tracks it in
-  the graph. Import through the package's barrel (`index.ts`), never a deep path into
-  its internals — see [../../rules/layer-boundaries.md](../../rules/layer-boundaries.md).
+  the graph. Import through the package's **public entry points**, never a deep path
+  into its internals ([../../rules/layer-boundaries.md](../../rules/layer-boundaries.md)).
+  A single barrel (`index.ts`) is fine as a small library's public entry. When bundle
+  weight or a runtime split matters (browser vs server, a heavy optional module),
+  declare **subpath exports** in the package's `exports` map (`"./wire"`, `"./server"`)
+  and import those instead of one barrel: a barrel that re-exports a heavy module makes
+  every importer load it, and bundlers often cannot tree-shake it back out.
+- **Internal packages may export TypeScript source directly** (`"exports": { ".":
+  "./src/index.ts" }`) when every consumer runs through Bun or a bundler that
+  compiles TS. Such a package has no `build` script (Turbo skips it under
+  `^build`, so nothing waits on a build that does not exist) and is checked by
+  `typecheck` instead. Packages consumed by Node directly, or published, still need a build.
 - **Versioning:** *fixed/locked* (every package moves to one version together — one
   release train) vs *independent* (each package versions on its own). Internal-only
   repos usually pin everything to `workspace:*` and never publish; the choice only
@@ -111,8 +120,8 @@ Turbo hashes a task's inputs (files + `env` + `dependsOn` outputs) and, on a hit
   imports it, so a missing/renamed var fails fast at boot instead of `undefined` deep
   in a handler. Register those vars in `turbo.json`'s `globalEnv`/`env` or the cache
   goes stale silently.
-- **Allocate ports centrally.** A `ports` map in `@repo/env` (or the template's
-  Service Ports table) beats each service picking its own — collisions are guesswork
+- **Allocate ports centrally.** A `ports` map in `@repo/env` (or a Service Ports
+  table in the repo's `CLAUDE.md`/README) beats each service picking its own — collisions are guesswork
   to debug.
 - **Docker builds from the monorepo root, layer-cached.** Use `turbo prune` to emit a
   minimal subset, then COPY manifests before source so `bun install` caches:
@@ -143,6 +152,14 @@ Turbo hashes a task's inputs (files + `env` + `dependsOn` outputs) and, on a hit
   editing source does NOT bust the dependency-install layer.
 - **CI runs affected packages only.** `--filter=...[origin/main]` (or the PR base)
   plus remote cache is the whole strategy — see §2 and §3.
+- **Bun's lockfile is `bun.lock`, text, since Bun 1.2.** `bun.lockb` is the legacy
+  binary format; migrate with `bun install --save-text-lockfile --frozen-lockfile
+  --lockfile-only`, then delete `bun.lockb`. CI runs `bun install --frozen-lockfile`
+  so a drifted lockfile fails instead of being rewritten.
+- **`bun build --compile` has no `--embed` flag.** Embed a file by importing it with
+  `with { type: "file" }` (`import icon from "./icon.png" with { type: "file" }`); Bun
+  1.4.2 also has `--asset=<path>`. Check `bun build --help` on the installed Bun before
+  using a flag.
 
 ## References
 

@@ -8,7 +8,7 @@ description: >-
   verify-clears-taint, and violations as recoverable exceptions. Triggers - "semantic ISA", "Arbiter-K",
   "agentic computer", "deterministic kernel for an agent", "stop the LLM owning the control loop",
   "taint tracking for tool calls", "guardrails keep failing", "write up the semantic ISA idea".
-depends_on: [brainstorming]
+depends_on: [ritual]
 enhances: [arch, security-review, rust-clean-architecture, integration-test]
 ---
 
@@ -31,9 +31,10 @@ Two modes. Pick one from the request; ask only if genuinely unclear.
 
 ## DESIGN
 
-Run in order. Each step names the skill it borrows.
+Run in order. Every step stands on its own; where a sibling skill goes deeper, the step names it.
+Use it if it is installed, and do the step as written if it is not.
 
-1. **Frame it — `brainstorming`.** Which agent, which environment, which harms matter. Get the
+1. **Frame it** (if `ritual` is installed, as its Think step). Which agent, which environment, which harms matter. Get the
    *inventory of side effects* out of the user: every tool, API, file, network and message the agent can
    reach. An ISA designed without that list is a taxonomy, not a contract.
 2. **Enumerate the instructions.** Turn every capability into one instruction with a verb name
@@ -64,19 +65,22 @@ Run in order. Each step names the skill it borrows.
 6. **Decide what a violation does.** Not a session abort: an architectural exception carrying evidence
    (which instruction, which tainted input, which rule). Specify the recovery — FALLBACK path, rollback
    point, or a response state that feeds the refusal back to the model.
-7. **Draw it — `arch`.** A C4 container view (model / binding layer / kernel / registry / environment)
+7. **Draw it** (with `arch`, if installed). A C4 container view (model / binding layer / kernel / registry / environment)
    and one sequence diagram tracing a tainted value being refused at a sink, then cleared by VERIFY.
-8. **Place it in layers — `rust-clean-architecture`** when implementing. The instruction set, the
+8. **Place it in layers** when implementing (with `rust-clean-architecture`, if installed and
+   the kernel is Rust). The instruction set, the
    governance properties and the taint rules are **domain**: pure types, no I/O. The kernel's admit
    decision is application. Bindings to real tools are infrastructure. A kernel that imports an HTTP
    client has already lost its determinism argument.
-9. **Attack it — `security-review`.** Walk every sink: can tainted data reach it by a path the
+9. **Attack it** (with `security-review`, if installed). Walk every sink: can tainted data reach it by a path the
    dependency graph does not see (a STORE then LOAD that drops the tag, a DELEGATE to a sub-agent with
    its own memory, a RENDER that re-enters as input)? Each such path is a finding.
-10. **Prove it — `integration-test`.** One test per sink asserting a tainted input is refused, one
+10. **Prove it** (with `integration-test`, if installed). One test per sink asserting a tainted input is refused, one
     asserting VERIFY clears it, one per exception path. Drive the kernel with a scripted proposal stream,
     never a live model — a test that depends on what the model happens to say cannot fail reliably.
-11. **Build it — `ritual`** (its Spec and Plan steps) when the user wants implementation planned.
+11. **Build it** (if `ritual` is installed, through its Spec and Plan steps) when the user wants
+    implementation planned: the
+    ISA spec is the design that gets a fresh-context review and approval before beads are cut.
 
 Done when every capability in step 1 maps to exactly one instruction, every instruction has a core, a
 property and a binding, every sink has a refusal test, and the sequence diagram matches the test.
