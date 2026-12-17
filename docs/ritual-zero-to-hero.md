@@ -46,7 +46,7 @@ flowchart LR
 
 | | `ritual` | `ritual-full` |
 |---|---|---|
-| Required | `cn`, `ritual-feedback` | `cn`, `ritual-feedback`, allstack, semantic-isa, graphify, claude-guard, and the `pr-proof`, `systematic-debugging`, `forge-prove-it` skills; `cos` is a soft row |
+| Required | `cn`, `ritual-feedback` | `cn`, `ritual-feedback`, allstack, semantic-isa, graphify, claude-guard, and the `pr-proof`, `forge-prove-it` skills; `cos` is a soft row |
 | Missing tool | that path is skipped | the agent installs it and checks again; it stops only when an install fails, with the command and error |
 | Tier | always the lean flow | picks the cheapest tier first: `none` (no flow), `lean` (runs `ritual`) or `full`, by the change's facts and TypeSafe Jev |
 | In-flow questions | asked in conversation | sent to `ritual-feedback decide` (TypeSafe Jev) first; you are asked only below 0.50 confidence, at approval, after a third review round, and before an irreversible external action |
@@ -118,12 +118,11 @@ cp -R skills/ritual ~/.claude/skills/ritual
 cp -R skills/ritual-full ~/.claude/skills/ritual-full
 cp -R skills/semantic-isa ~/.claude/skills/semantic-isa
 cp -R skills/pr-proof ~/.claude/skills/pr-proof
-cp -R skills/systematic-debugging ~/.claude/skills/systematic-debugging
 cp -R skills/forge-prove-it ~/.claude/skills/forge-prove-it
 ls ~/.claude/skills
 ```
 
-Expect the six names in the listing. Think runs in conversation, so `brainstorming` is not
+Expect the five names in the listing. Think runs in conversation, so `brainstorming` is not
 needed. semantic-isa's DESIGN mode also borrows `arch`,
 `security-review`, `rust-clean-architecture` and `integration-test`; copy them the same way if you
 want those steps. To link every skill at once instead, see [skillsync](skillsync.md)
@@ -434,15 +433,17 @@ The limits: an explicit instruction in the conversation is the only check, and t
 line is typed, not an identity. A call hidden behind a variable, `eval` or a script is not
 seen by any hook ([cos ritual docs](https://github.com/decebal/chief-of-staff-v3/blob/main/docs/ritual.md#what-approval-does-and-does-not-stop)).
 
-## 7. Per-organisation notes
+## 7. The repo's own notes
 
-Repos in one organisation share facts the flow must respect: version pins, ticket keys, release
-paths, CI-only steps. Keep them in `~/.claude/skills/ritual/references/<org>.md`, shaped as
-[repo-notes.md](../skills/ritual/references/repo-notes.md) describes, and the skill reads it before
-Build and Ship. The repo's own `CLAUDE.md` wins over it. A fictional example:
+Each repo has facts the flow must respect: version pins, ticket keys, release paths, CI-only
+steps. They live in the repo, in its `CLAUDE.md` (or `AGENTS.md`) or a rule under
+`.claude/rules/`, shaped as [repo-notes.md](../skills/ritual/references/repo-notes.md) describes,
+and the skill reads them before Build and Ship. When one is missing, the agent finds it in the
+repo and proposes adding it to `CLAUDE.md` in the flow's PR; nothing goes into the installed
+skill. A fictional example, as a section of the repo's `CLAUDE.md`:
 
 ```markdown
-# Acme notes
+## Acme repo notes
 
 | | |
 |---|---|

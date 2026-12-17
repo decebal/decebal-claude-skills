@@ -64,12 +64,7 @@ fn machine() -> Machine {
     let home = root.path().join("home");
     let repo = root.path().join("repo");
     let bin = root.path().join("bin");
-    for skill in [
-        "semantic-isa",
-        "pr-proof",
-        "systematic-debugging",
-        "forge-prove-it",
-    ] {
+    for skill in ["semantic-isa", "pr-proof", "forge-prove-it"] {
         let dir = home.join(".claude/skills").join(skill);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("SKILL.md"), "x").unwrap();

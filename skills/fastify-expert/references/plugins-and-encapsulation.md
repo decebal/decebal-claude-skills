@@ -69,9 +69,9 @@ src/
 ```
 
 ```ts
-app.register(autoload, { dir: join(import.meta.dir, "plugins") });
+app.register(autoload, { dir: join(import.meta.dirname, "plugins") });
 app.register(autoload, {
-  dir: join(import.meta.dir, "routes"),
+  dir: join(import.meta.dirname, "routes"),
   options: { prefix: "/api" },      // folder structure extends the prefix
   ignorePattern: /.*\.test\.ts$/,    // keep test files out of the route tree
 });

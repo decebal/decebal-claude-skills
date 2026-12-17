@@ -1,14 +1,24 @@
 # buf toolchain
 
 `buf` is the modern Protobuf driver: one config for lint, generate, and
-breaking-change detection, with remote or local plugins. The CLI ships as a Go
-binary, but the npm wrapper `@bufbuild/buf` lets you drive it with `bunx` and pin
-its version in `package.json` alongside the plugins.
+breaking-change detection, with remote or local plugins. The CLI is one Go binary.
+The commands below say `buf`; substitute however the repo runs it:
+
+| How | Run as | Pin the version in |
+|---|---|---|
+| Bun | `bunx @bufbuild/buf` | `package.json` |
+| npm | `npx @bufbuild/buf` | `package.json` |
+| Homebrew | `buf` after `brew install bufbuild/buf/buf` | the repo's tool list (Brewfile) |
+| Binary | `buf` from `github.com/bufbuild/buf/releases` on `PATH` | the CI step that downloads it |
+
+TypeScript packages, with the repo's package manager (`bun add`, `npm install`,
+`pnpm add`):
 
 ```bash
-bun add -d @bufbuild/buf @bufbuild/protoc-gen-es @bufbuild/protobuf
-# for gRPC-Web clients as well:
-bun add @connectrpc/connect @connectrpc/connect-web
+# dev: the codegen plugin (plus @bufbuild/buf for the package-runner routes)
+<pm> add -D @bufbuild/protoc-gen-es
+# runtime: messages, and Connect for gRPC-Web clients
+<pm> add @bufbuild/protobuf @connectrpc/connect @connectrpc/connect-web
 ```
 
 ## `buf.yaml` — the module config
@@ -28,7 +38,7 @@ breaking:
 ```
 
 If your protos import Buf Schema Registry modules (e.g. well-known types beyond
-the built-ins), declare them under `deps:` and run `bunx @bufbuild/buf dep update`
+the built-ins), declare them under `deps:` and run `buf dep update`
 to write `buf.lock`.
 
 ## `buf.gen.yaml` — the generation config
@@ -67,21 +77,21 @@ service exported from the same `_pb.ts` file.
 
 ```bash
 # Lint against the rules in buf.yaml
-bunx @bufbuild/buf lint
+buf lint
 
 # Auto-format .proto files in place
-bunx @bufbuild/buf format -w
+buf format -w
 
 # Generate code per buf.gen.yaml (run from the dir holding it)
-bunx @bufbuild/buf generate
+buf generate
 
 # Build a descriptor set (parse + validate everything, no output)
-bunx @bufbuild/buf build
+buf build
 
 # Breaking-change check against the trunk — this is the CI gate
-bunx @bufbuild/buf breaking --against '.git#branch=main'
+buf breaking --against '.git#branch=main'
 # ...or against a checked-in descriptor image:
-bunx @bufbuild/buf breaking --against 'image.binpb'
+buf breaking --against 'image.binpb'
 ```
 
 Point the client at generated code and a gRPC-Web transport:

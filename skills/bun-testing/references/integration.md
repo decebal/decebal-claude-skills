@@ -63,34 +63,10 @@ test("serves over a real socket", async () => {
 `AbortSignal.timeout(ms)` is the bound that satisfies the un-hangable rule; `port: 0`
 avoids the "port already in use" flake from a hard-coded port.
 
-## 2. Fastify (and Express-like) handlers — `app.inject()`, no port
+## 2. Framework handlers — in-memory, no port
 
-Fastify's `inject` (via light-my-request) drives the full route/middleware stack
-in-memory. Nothing listens, so it is un-hangable by construction — never `app.listen()`
-in a test.
-
-```ts
-import { test, expect, beforeAll, afterAll } from "bun:test";
-import { build } from "./app"; // returns a configured Fastify instance
-
-let app: Awaited<ReturnType<typeof build>>;
-beforeAll(async () => { app = build(); await app.ready(); });
-afterAll(async () => { await app.close(); });
-
-test("POST /users validates and creates", async () => {
-  const res = await app.inject({
-    method: "POST",
-    url: "/users",
-    payload: { name: "Ada" },
-  });
-  expect(res.statusCode).toBe(201);
-  expect(res.json()).toMatchObject({ name: "Ada" });
-});
-```
-
-`res.statusCode`, `res.json()`, `res.body`, and `res.headers` are available without a
-socket. Call `app.close()` in `afterAll` so plugin `onClose` hooks (DB pools, timers)
-actually run.
+If the repo's HTTP framework has an in-memory request driver, use it instead of a
+listening port. Fastify's is `app.inject()`: see [fastify.md](fastify.md).
 
 ## 3. Database and external-service boundaries
 

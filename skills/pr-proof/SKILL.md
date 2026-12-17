@@ -1,6 +1,6 @@
 ---
 name: pr-proof
-description: Build the HTML evidence report a PR ships — the claim, before/after anchored to commit SHAs, screenshots with provenance, copy-paste manual test steps, and what was NOT checked. Use when a PR changes a user-visible surface, when a reviewer asks "show me", or when someone says prove it, proof, evidence report, PR report, before and after, or hand-check. Produces one self-contained file under docs/, committed in the branch and linked from the PR body.
+description: Build the HTML evidence report a PR ships — the claim, before/after anchored to commit SHAs, screenshots with provenance, copy-paste manual test steps, and what was NOT checked. Use when a PR changes a user-visible surface, when a reviewer asks "show me", or when someone says prove it, proof, evidence report, PR report, before and after, or hand-check. Produces one self-contained report where the repo keeps PR evidence (a file under docs/, committed in the branch, or a PR comment), linked from the PR body, with customer and tenant names scrubbed; the comment and the PR-body edit are shown to the user and posted only on their go.
 ---
 
 # PR proof
@@ -24,6 +24,10 @@ never by policy. Write Markdown and stop unless the change needs at least one of
 
 A refactor with no user-visible change needs none of those.
 
+**Then decide where it goes.** Follow where the repo already keeps PR evidence: a
+`docs/` section that holds reports, or proof posted as a PR comment. If the repo shows
+neither, ask the user, offering those two. Never a hosted page (see the last section).
+
 ## Gather first, write second
 
 Do not open the template until you can fill these. Each one you cannot fill is
@@ -35,11 +39,16 @@ either a gap to close or a line for the limits section.
 | **Before SHA** | `git merge-base origin/<trunk> HEAD` |
 | **After SHA** | `git rev-parse HEAD` |
 | **Screenshots** | Drive the real running product. Capture the window, not a mock, a fixture harness or a dev-server page. |
-| **Provenance per shot** | Process id, window id, timestamp, which binary, which profile or tenant. A screenshot without it is decoration. |
+| **Provenance per shot** | Process id, window id, timestamp, which binary, which profile or tenant (by its scrubbed label). A screenshot without it is decoration. |
 | **Manual steps** | Every command verified to exist **this session**. Never forward a command from a stale runbook. |
 | **Pass criterion** | Per step, observable. "Looks right" is not one. |
 | **Traps** | Failure modes that look like your change and are not. Each with its tell. |
 | **Limits** | What you did not check. Always non-empty in practice. |
+
+**Scrub names before anything goes in. Mandatory.** Replace every customer or
+tenant name, tenant id, account email and customer hostname with a neutral label
+(`tenant-a`, `customer-1`), consistent across the report. Crop or blur screenshots
+that show one. Provenance names the tenant by its label only.
 
 **A capture you could not take is a `capture-gap`, not silence.** The template
 has a bordered placeholder. Omitting a shot reads as "nothing to see"; the gap
@@ -47,17 +56,24 @@ reads as "not established", which is the truth.
 
 ## Build it
 
-1. Copy `assets/report-template.html` to
-   `docs/reports/YYYY-MM-DD-<slug>.html` — or `docs/checklists/` for a
-   hand-check, `docs/runbooks/` for a procedure. Follow the repo's existing
-   `docs/` layout; do not invent a folder.
-2. Put images in `docs/<kind>/assets/<slug>/` beside it. Commit them.
+For a PR comment, write the same seven sections as Markdown with the images attached,
+skip steps 1–2, and post it only after the go in step 5. For a `docs/` file:
+
+1. Copy `assets/report-template.html` to `docs/<section>/YYYY-MM-DD-<slug>.html`,
+   where `<section>` is the repo's existing `docs/` section that fits (reports,
+   guides, operations, reference — whatever the repo already has). Never invent a
+   folder; if no section fits, ask. Link it from that section's index.
+2. Put images in `docs/<section>/assets/<slug>/` beside it. Commit them.
 3. Fill the seven sections **in order**. The order is the argument: claim →
    evidence → limits, never the reverse.
 4. Headings are **claims, not labels**. "Stop is where the words are" beats
    "Streaming behaviour". A heading that could sit above any section of any
    report is a wasted line — the reader skims headings, so put the finding there.
-5. Link it from the PR body.
+5. **Show, then wait for a go.** A PR comment and a PR-body edit land on the PR, where
+   reviewers and notifications see them at once. Before either, show the user the
+   exact comment text, or the PR body's old and new lines, and wait for an explicit
+   go in this conversation. No go, no post: leave the report committed and say where
+   it is. Then post the comment, or link the report from the PR body.
 
 ## The seven sections
 
@@ -95,10 +111,12 @@ plausible-and-wrong story is cheapest to tell, so anchor both panels.
 - [ ] Section 7 is present, last, and not empty
 - [ ] Nothing load-bearing is inside `<details>`
 - [ ] Renders at phone width; `prefers-reduced-motion` respected
-- [ ] Committed in the branch, not pasted into a comment or hosted elsewhere
+- [ ] No customer or tenant name, id, email or hostname in any caption, image or log
+- [ ] In the repo's place for PR evidence (`docs/` in the branch, or a PR comment), never hosted elsewhere
+- [ ] The comment, or the PR body's change, was shown to the user and they said go before it was posted
 
 ## Where it does not go
 
 Not a hosted page, not a gist, not a chat attachment. A report outside the repo
-is reviewed by nobody, found by no future reader, moves with nothing, and leaves
-no history when deleted. See `rules/documents-not-artifacts.md`.
+and the PR is reviewed by nobody, found by no future reader, moves with nothing,
+and leaves no history when deleted. See `rules/documents-not-artifacts.md`.

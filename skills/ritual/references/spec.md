@@ -15,7 +15,7 @@ git worktree add -b <type>/<slug> ../<repo>-<slug> origin/<trunk>
 cn task edit <epic> --append-description "ritual-branch: <type>/<slug>" --toon   # from the main checkout
 ```
 
-Use the repo's branch rule (a ticket key, see the org's notes in `repo-notes.md`). Commit the ADR
+Use the repo's branch rule (a ticket key, from the repo's notes, [repo-notes.md](repo-notes.md)). Commit the ADR
 there as you draft it: a hired reviewer's worktree is cut from the branch, so it reads the
 committed copy. Approval digests the same committed copy; see [Approve](#approve).
 

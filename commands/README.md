@@ -34,6 +34,6 @@ Run `prompt-id alloc <slug>` and write to the path it prints. Both live in
 
 ## Why they are in this repo
 
-`skills/create-plans/` has referred to `/create-prompt` and `/run-prompt` since
-it was published, and neither command was ever here — the reference pointed at
-nothing a reader could install.
+They are general-purpose: any skill or session that hands a scoped piece of
+work to a fresh context can author it with `/create-prompt` and dispatch it with
+`/run-prompt`. For planned feature work, use the `ritual` skill instead.

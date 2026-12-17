@@ -98,7 +98,7 @@ install fails, with the command and its error:
 | semantic-isa | hard | `~/.claude/skills/semantic-isa/SKILL.md` exists | `cp -R skills/semantic-isa ~/.claude/skills/semantic-isa` from this repo |
 | graphify | hard | `graphify --help` exits 0; `graphify-out/` in the repo, else build it | `uv tool install graphifyy` then `graphify install`; the same reinstall fixes `graphify --help` exiting 126 with `bad interpreter` (its old pipx venv is gone) |
 | claude-guard | hard | `command -v claude-guard` finds it (it has no `--help`; with no subcommand it prints usage and exits 2); `~/.claude/settings.json` registers `claude-guard infra-guard` and `claude-guard bash-hygiene` | `cargo install --path gates/rust/claude-guard`, then `skillsync hooks install` |
-| skills | hard | `pr-proof`, `systematic-debugging`, `forge-prove-it` under `~/.claude/skills/` | `cp -R skills/<name> ~/.claude/skills/<name>` |
+| skills | hard | `pr-proof`, `forge-prove-it` under `~/.claude/skills/` | `cp -R skills/<name> ~/.claude/skills/<name>` |
 | ritual-feedback | hard | the preflight runs at all (it is this binary) | `cargo install --locked --git https://github.com/decebal/decebal-claude-skills ritual-feedback` |
 | cos | soft | `cos ritual check --help` exits 0; only hires need it, and when the install fails they become fresh subagents. Approval and its check never need `cos` ([spec.md](../ritual/references/spec.md#approve)) | clone `decebal/chief-of-staff-v3`, run `task setup` in it |
 | TypeSafe | soft | `$TYPESAFE_API_KEY` is set or `~/.config/typesafe/key` is non-empty; never print the key | none you can run: a key is a credential. Report it missing once; decisions fall back to your own judgment |
@@ -195,5 +195,5 @@ VERIFY changed, goes in the report's Drift section on the flow record and in the
 
 Finding the step, the `ritual-*` lines, where the epic and files live, the gates, bugs skipping
 Think and Spec, recording feedback with `--skill ritual-full`
-([Feedback](../ritual/SKILL.md#feedback)), and per-org notes
+([Feedback](../ritual/SKILL.md#feedback)), and the repo's own notes
 ([repo-notes.md](../ritual/references/repo-notes.md)) are as in [ritual](../ritual/SKILL.md).

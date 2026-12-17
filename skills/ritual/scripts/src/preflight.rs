@@ -476,7 +476,7 @@ pub fn run(opts: &Options, env: &Env, runner: &mut dyn Runner) -> Result<Report,
         rows.push(skill_row(
             &env.home,
             "skills",
-            &["pr-proof", "systematic-debugging", "forge-prove-it"],
+            &["pr-proof", "forge-prove-it"],
             true,
         ));
         rows.push(live("feedback", true, None));

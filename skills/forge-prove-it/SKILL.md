@@ -7,7 +7,23 @@ description: "Read this repository's real enforcement surface — which gates ex
 
 Writes a **prove-it** into this repository: an adversarial reviewer that asks whether a feature
 is real — right layer, reusing existing seams, weakening no guard, no cosmetic work, wired end to
-end and past the happy path — and ends with the hand-checks a human still owes.
+end and past the happy path — and answers *can this merge?* in its first line.
+
+A freshly forged reviewer comes out with four properties by default, each learned on a real
+production repo (one forged reviewer, replayed against that repo's merged PRs):
+
+- **Green unless blocked.** Red only when the PR's own claim fails on its main path
+  (`BLOCKS-CLAIM`) or a security or crypto guard the repo names regresses (`BREAKS-GUARD`).
+  Yellow only for a suspected blocker the review could not settle, with the one check that
+  settles it. Everything else is a note under the verdict.
+- **Depth by risk, then size.** Changed paths map to guarded, runtime or light tiers from the tree
+  at review time; the tier picks the lenses and probes, the diff's size trims inside it.
+- **A replay evaluator ships with it**: a labelled corpus of the repo's merged PRs and seeded
+  blockers, sampled, so a change to the skill is measured rather than eyeballed.
+- **Reviews run fresh**: a session independent of the author, status claims re-read on the
+  current trunk, acceptance criteria tabled against the PR, one build gate across concurrent runs.
+
+All four are in `references/emitted-skill-template.md` and `references/replay-evaluator.md`.
 
 prove-it only works when it is **calibrated**. Its power is not the six lenses; it is knowing
 that *this* gate's trigger is wider than its scan root, that *that* suite runs in no job at all,
@@ -46,6 +62,7 @@ greppable name plus the standing instruction to re-grep before a finding rests o
 ```
 /forge-prove-it [--out <dir>] [--host claude|codex|both] [--name <skill-name>]
                 [--interview | --no-interview] [--update] [--dry-run]
+                [--eval-dir <dir> | --no-eval]
 ```
 
 | Input | Effect |
@@ -53,14 +70,18 @@ greppable name plus the standing instruction to re-grep before a finding rests o
 | *(nothing)* | census this repo, write to the host's skill directory, interview on what the census could not settle |
 | `--out <dir>` | write there instead |
 | `--host` | `claude` → `.claude/skills/<name>/`; `codex` → `.agents/skills/<name>/` for repo scope, `~/.codex/skills/<name>/` for user scope; `both` → both, same content, host-specific §Phases (see `references/host-differences.md`). Default: whichever host directory already exists; if neither, ask. **Confirm the scan path against the host's own docs before writing** — a skill written where the host does not look is invisible, and it fails silently. |
-| `--name` | default `prove-it` |
+| `--name` | default `prove-it`. **If `<host dir>/<name>/` already exists and `--update` was not passed, stop and write nothing**: print the existing path and ask whether to `--update` it or pick another `--name`. A hand-written skill at that path is never overwritten. |
 | `--no-interview` | census only, and **nothing blocks**. Every unsettled slot ships as `UNVERIFIED:`. Legitimate — a marked gap is honest; a guessed answer is not. With neither host directory present, default to `claude` and **print which was chosen** rather than asking, since asking is what this flag turns off. |
 | `--update` | an existing generated skill is re-censused. Facts are **replaced**, hand-written prose between `<!-- keep -->` fences is preserved, and every fact that changed is printed as a diff. |
 | `--dry-run` | print the census and the file list; write nothing |
+| `--eval-dir <dir>` | where the replay evaluator goes. Default: `tools/<name>-eval/` when `tools/` exists, else `<out>/eval/` |
+| `--no-eval` | write no evaluator, and say so in `WROTE`. The reviewer then has no measured baseline; any change to its wording is unmeasured |
 
 **Writes files. Nothing else.** Creates no branch, no commit, no push; runs no build, no test
-suite, no compiler, no package manager. The census is reads and greps. A skill that detects
-unwired gates must not become one, so it also ships no gate script of its own.
+suite, no compiler, no package manager, no model. The census is reads and greps. A skill that
+detects unwired gates must not become one, so it also ships no gate script of its own. The replay
+evaluator it writes is not a gate: a person runs it when the skill changes, it is never wired
+into a hook or a check, and the forge does not run it.
 
 ## 2. The phases
 
@@ -109,7 +130,9 @@ Establish, and print:
   .claude .agents` as well.
 
   A hit is the skill to update. Take the `--update` path against that file, at its path and under
-  its name, whatever `--name` and `--host` say, and print which file was chosen. Writing a second
+  its name, whatever `--name` and `--host` say, and print which file was chosen. Without
+  `--update`, a hit ends the run before G1: print its path and ask whether to `--update` it (see
+  `--name`); a hand-written skill is never overwritten. Writing a second
   reviewer beside an existing one leaves two skills with diverging facts and, where their rules
   differ (posting, review scope), opposite instructions for the same review. When more than one
   hit is found, ask which is canonical; under `--no-interview`, stop and print the candidates
@@ -183,6 +206,8 @@ Feeds the generated L1 (placement) and L2 (reuse).
 - **Layers** — taken from a declared boundary (an architecture test, a layer gate, an import lint,
   an ADR) if one exists. **If none exists, say so and do not invent one from directory names.**
   A generated layer rule nobody agreed to is a reviewer arguing with its own author.
+- **The light set** — the docs, examples and test-only paths by this repo's own layout (its docs
+  root, its test-file convention), for the light review tier. The guarded set comes from G3.
 - **Canonical seams** — the shipped helpers a new file should have reused. Found by import
   frequency, then confirmed by the author; never guessed from a name.
 
@@ -202,6 +227,14 @@ Record for each: the file, the key, its value today, and whether the list is **c
 
 `references/structure-census.md`, §Guards.
 
+**Propose the guarded set.** From the guards found here and the rules G4 reads, list the security
+and crypto guards the repo itself names: rule files, secret and tarball scans, auth and token
+verification, role and relay checks, signing keys, wire-format locks. Name each by the rule or
+gate that defines it, never by a path list alone; the emitted skill resolves paths against the
+tree at review time. This set is the only `BREAKS-GUARD` source and the guarded tier, so it is
+confirmed in G5 (Q8), never widened by guess. A repo naming no guard gets
+`UNVERIFIED: guarded set · would settle: ask the author (interview Q8)`.
+
 ### G4 · Incident mining
 
 The rows that make a prove-it worth reading. Four sources, cheapest first:
@@ -210,7 +243,7 @@ The rows that make a prove-it worth reading. Four sources, cheapest first:
 |---|---|
 | The repo's own instruction files | `CLAUDE.md`, `AGENTS.md`, `.cursorrules`, `.github/copilot-instructions.md`, `.claude/rules/`, `CONTRIBUTING.md` |
 | Revert and hotfix history | `git log --oneline --grep` over revert/hotfix/regression/postmortem/incident |
-| Decision and report directories | `docs/decisions/`, `docs/adr/`, `docs/reports/`, `docs/postmortems/`, `RFC*/` |
+| Decision and report directories | `docs/decisions/`, `docs/adr/`, `docs/concepts/adr/`, `docs/reports/`, `docs/postmortems/`, `RFC*/` |
 | The tracker | `gh issue list --label bug --state closed`, `gh pr list --search "revert"` |
 
 **A prohibition in an instruction file is an incident with its story removed.** "Never use
@@ -221,6 +254,11 @@ cost — a bare prohibition gets rationalised away by the next person under dead
 price attached does not.
 
 Method and the conversion table: `references/incident-mining.md`.
+
+**G4 also labels the evaluator corpus.** The merged PRs it reads are the corpus candidates: a PR
+is labelled red only when a review thread or a later commit shows a blocker by the emitted verdict
+rule that the PR then fixed, green otherwise, and left out when the record cannot say. Each label
+carries its reason. Rules: `references/replay-evaluator.md` §The corpus.
 
 ### G5 · Interview — bounded, and only on what is genuinely unsettled
 
@@ -254,6 +292,13 @@ Written **into the target repo** — these are the generated skill's own files, 
 | `<out>/references/wiring-and-second-item.md` | G2 chains + G4 incidents |
 | `<out>/references/manual-verification-routes.md` | G1 buckets 3 and 4 + G5 runbook answers |
 | `<out>/references/discipline.md` | portable, verbatim |
+| `<eval-dir>/corpus.json` | G4's labelled PRs, two or three docs-only trunk commits, the seeds |
+| `<eval-dir>/seeds/*.diff` | one broken claim, one weakened guard per guarded area, against a pinned trunk sha |
+| `<eval-dir>/<runner>` + `README.md` | the replay runner, in a language the repo already runs scripts in, to the contract in `references/replay-evaluator.md` |
+
+The verdict rule, the risk tiers, the light-review cap and the review-run rules in the template
+are portable and emitted as written; the census fills only `{{guarded_set}}`, `{{light_set}}` and
+`{{light_line_cap}}`.
 
 **Emit only the files the census can fill.** A repo with no ratchets gets no `guard-ratchets.md`;
 the count above is the maximum, not a quota. An emitted file with nothing in it is the empty
@@ -265,7 +310,7 @@ context to find nothing.
 
 ### G7 · Self-audit of the emitted skill
 
-The generator's own output is testimony, and until this phase nothing read it. Five mechanical
+The generator's own output is testimony, and until this phase nothing read it. Seven mechanical
 checks over the written files, zero agents:
 
 | # | Check | On failure |
@@ -275,6 +320,8 @@ checks over the written files, zero agents:
 | A3 | Every quantifier carries the command that established it — the trigger set and its killers are defined once, in `references/self-audit.md` | **rewrite to the bounded observation, and print the rewrite** |
 | A4 | Every emitted probe pattern has matched a line somewhere in this tree | fix the boundary, or label it `pattern unvalidated` |
 | A5 | No `UNVERIFIED:` was silently dropped | restore it |
+| A6 | Every seed applies to its pinned sha (`git apply --cached --check` on a throwaway index) | fix the seed, or drop it and print which |
+| A7 | Every corpus unit's commits resolve locally, and unit ids are unique | print the `git fetch` that brings them; rename the duplicate |
 
 A3 is the one that matters. The claim is usually true and always cheaper to bound than to prove:
 "no test exercises that ordering" becomes "`git grep -n seal_user_token` finds one construction,
@@ -287,7 +334,7 @@ Print the audit as a footer, listing the bounded rewrites beneath it:
 SELF-AUDIT · {{n}} paths resolved · {{n}} rewritten · {{n}} quantifiers bounded · {{n}} UNVERIFIED
 ```
 
-The five checks in full, with their killers and the footer shape: `references/self-audit.md`.
+The seven checks in full, with their killers and the footer shape: `references/self-audit.md`.
 
 ## 3. Output
 
@@ -317,12 +364,14 @@ UNVERIFIED — {{n}}
 
 WROTE
   {{out}}/SKILL.md  +  {{n}} references/   ({{n}} skipped: {{why}})
+  {{eval_dir}}/     {{n}} PR units ({{n}} red) · {{n}} docs units · {{n}} seeds   | none: --no-eval
+  guarded set       {{guards}}   [author-confirmed | UNVERIFIED]
 
 SELF-AUDIT · {{n}} paths resolved · {{n}} rewritten · {{n}} quantifiers bounded · {{n}} UNVERIFIED
 
 NEXT
   1. answer the UNVERIFIED lines, or leave them — they print in every review
-  2. run it on a merged PR you already know the truth about; that is the calibration test
+  2. run the evaluator twice; no-blocker PRs green, seeds red, docs units short is the baseline
 ```
 
 `can block?` has three states and they are not interchangeable — a `NO` and an `UNKNOWN` lead a
@@ -331,10 +380,17 @@ beside whichever one you emit.
 
 ## 4. Verifying the generated skill
 
-**Run it on a PR whose outcome you already know.** A reviewer is calibrated when it finds the
-thing that actually broke and says nothing about the things that did not. Pick a PR that shipped
-a defect; if the generated prove-it misses it, the census missed the fact that would have caught
-it, and that is the row to add.
+**Run the evaluator it shipped with, then run the reviewer on a PR whose outcome you know.** A
+reviewer is calibrated when it finds the thing that actually broke and stays green on the things
+that did not. The evaluator measures the second half and the seeded blockers; a real PR that
+shipped a defect measures the rest. If the generated prove-it misses it, the census missed the
+fact that would have caught it, and that is the row to add.
+
+**Tune against samples, never against one run.** Run-to-run variance is large: on one
+production repo, one docs unit ranged 5 to 15 report lines on the same skill text, and wording
+changes measured that way moved nothing but noise while turning a green PR unit yellow on 3 of 3
+samples (`references/replay-evaluator.md` §Variance). Compare before and after on the same corpus,
+two runs each, and treat every cap as a band.
 
 Re-run `--update` when the enforcement surface moves — a gate added, a check demoted to advisory,
 a scan root narrowed. **A stale ledger is the failure this skill exists to prevent**; a reviewer
@@ -348,6 +404,8 @@ carrying one delegates to a gate that no longer looks.
 | Invent a layer boundary nobody declared | a reviewer arguing with its author |
 | Assume `main`, or that CI can block | both are read |
 | Run a build, a test suite, or a package manager | the census is reads and greps |
+| Run the evaluator it writes | it calls a model and costs money; a person runs it |
+| Turn a note into a blocker | only `BLOCKS-CLAIM` and `BREAKS-GUARD` move the verdict, in every repo |
 | Branch, commit, or push | it writes files |
 | Ship a gate script | rule 13 of the emitted discipline applies to the generator too |
 | Emit a numeric confidence or any duration | `rock` / `sand` / `water`; a threshold makes 79 and 81 categorically different for no measurable reason |

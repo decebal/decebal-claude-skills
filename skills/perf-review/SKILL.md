@@ -1,16 +1,15 @@
 ---
 name: perf-review
-description: Application-level performance review of a code change — hot paths, allocations, main-thread blocking, batching, caching, and worker offloading. Use when the user asks to "review for performance", "check perf", "is this efficient", wants a "hot path review" or a "performance audit", or before shipping code on a render loop, event handler, streaming pipeline, or request handler. Reviews app/runtime behaviour, not language semantics — the sibling typescript skill covers language-level tuning.
-enhances: [typescript, security-review]
+description: Application-level performance review of a code change — hot paths, allocations, main-thread blocking, batching, caching, and worker offloading. Use when the user asks to "review for performance", "check perf", "is this efficient", wants a "hot path review" or a "performance audit", or before shipping code on a render loop, event handler, streaming pipeline, or request handler. Reviews app/runtime behaviour, not language semantics.
+enhances: [security-review]
 ---
 
 # Performance Review
 
 Review a code change for application-level performance: work that runs often
-enough that its cost matters. The language-level lane (type/compiler/async
-micro-rules) lives in [../typescript/SKILL.md](../typescript/SKILL.md); this lane
-is about the runtime shape of the *change* — where it runs, how often, and what it
-allocates or blocks while it does.
+enough that its cost matters. This lane is about the runtime shape of the
+*change* — where it runs, how often, and what it allocates or blocks while it
+does — not language-level micro-rules.
 
 The discipline that makes this review worth anything: **measure, do not guess.**
 A performance claim without a number is a theory. Read a profile, a flame graph,
@@ -21,9 +20,8 @@ theorize about why — [../../rules/evidence-discipline.md](../../rules/evidence
 (instrument first). A finding that says "this allocates per frame" is only
 actionable next to "and the frame budget is 16 ms, and this is 40 % of it."
 
-Composes with [../security-review/SKILL.md](../security-review/SKILL.md) and
-[../typescript/SKILL.md](../typescript/SKILL.md): all three are review lanes over
-the same diff. Keep the finding format below stable so a general code review can
+Composes with [../security-review/SKILL.md](../security-review/SKILL.md):
+both are review lanes over the same diff. Keep the finding format below stable so a general code review can
 merge these in without re-deriving them.
 
 ---

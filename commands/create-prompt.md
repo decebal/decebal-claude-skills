@@ -210,7 +210,7 @@ Before generating, determine:
 </pre_generation_analysis>
 
 <trunk_based_work_organization>
-**Invoke the `scope-beads` skill** (Skill tool → `scope-beads`) before saving — it governs how the generated work is organized under trunk-based development. Apply its contract to this output:
+Before saving, apply this contract (trunk-based development, as the `git-discipline` rule states it) to how the generated work is organized:
 
 - **One feature = one short-lived branch = one PR.** If you generate MULTIPLE prompts for ONE feature, they all belong to that single feature branch and merge as ONE PR — NOT a branch or PR per prompt. "Independent / parallel" describes how the prompts *execute* (no shared files), NOT separate deliverables: a `--parallel` run means the sub-agents **converge on the SAME feature branch** (each in its own `git worktree` / detached HEAD to avoid file-stomping), never a branch each.
 - **Separate prompts get separate PRs ONLY if they are genuinely independent features** (no shared end-to-end). If they must all land for the feature to work, they are ONE PR. Size is never a reason to split.
@@ -222,8 +222,6 @@ Before generating, determine:
   Implement your slice as commit(s) on THAT one branch — `git fetch origin main && git rebase origin/main` first, keep the build green. Do NOT open a separate PR for this prompt. The feature merges as ONE PR to `main` when all slices are done and it works end-to-end.
   </work_organization>
   ```
-
-If the `scope-beads` skill is unavailable, apply this summary directly — the rule holds regardless.
 </trunk_based_work_organization>
 
 Create the prompt(s) and save to the prompts folder.
@@ -539,7 +537,7 @@ If user chooses #2, invoke via SlashCommand tool: `/run-prompt 005`
 - Decision tree presented to user based on single/parallel/sequential scenario
 - User choice executed (SlashCommand invoked if user selects run option)
 - Each saved prompt registered as a `prompt` node in the `.prime/` graph (if Prime MCP is reachable; silently skipped otherwise)
-- `scope-beads` applied: multi-prompt outputs for one feature share ONE feature branch → ONE PR, and each prompt carries its `<work_organization>` stamp
+- Trunk-based contract applied: multi-prompt outputs for one feature share ONE feature branch → ONE PR, and each prompt carries its `<work_organization>` stamp
 </success_criteria>
 
 <meta_instructions>
@@ -554,5 +552,5 @@ If user chooses #2, invoke via SlashCommand tool: `/run-prompt 005`
 - Each prompt file should contain ONLY the prompt content, no preamble or explanation
 - After saving, present the decision tree as inline text (not AskUserQuestion)
 - Use the SlashCommand tool to invoke /run-prompt when user makes their choice
-- **Trunk-based (see `<trunk_based_work_organization>`)**: invoke `scope-beads`; multi-prompt outputs for one feature = ONE branch → ONE PR (agents converge, never a branch/PR per prompt); stamp every prompt with `<work_organization>`
+- **Trunk-based (see `<trunk_based_work_organization>`)**: multi-prompt outputs for one feature = ONE branch → ONE PR (agents converge, never a branch/PR per prompt); stamp every prompt with `<work_organization>`
 </meta_instructions>

@@ -82,7 +82,7 @@ gate — it compares the current schema against the trunk and fails on any wire-
 JSON-breaking change:
 
 ```bash
-bunx @bufbuild/buf breaking --against '.git#branch=main'
+buf breaking --against '.git#branch=main'
 ```
 
 Wire it as a required check ([../../../rules/testing-gates.md](../../../rules/testing-gates.md)),

@@ -16,7 +16,7 @@ One bead per story, under the approved epic, wired as a dependency graph. Tracke
 ## Detect the gates' commands
 
 Prefer a `Taskfile.yml` or `Makefile` target (`task ci`, `make ci`). Otherwise the runtime's own
-runner: `bun` (read the version from `packageManager`, see `repo-notes.md`), `cargo`, `mix`, `go`.
+runner: `bun` (read the version from `packageManager`, the repo's notes, [repo-notes.md](repo-notes.md)), `cargo`, `mix`, `go`.
 Use the package manager the lockfile names.
 
 ## Create
@@ -66,7 +66,7 @@ concurrent worktrees near cores / 4 and run one compile at a time: more starves 
 
 The branch is the one Spec cut and named on the epic (`ritual-branch:`); stamp it into every bead.
 A bug flow that skipped Spec cuts and names it here, using the repo's own branch and PR title rule
-(see the org's notes, `repo-notes.md`, for ticket keys).
+(the ticket key the repo's notes name, [repo-notes.md](repo-notes.md)).
 
 ## After cutting
 
