@@ -119,13 +119,37 @@ fn a_force_push_needs_all_three_conditions() {
 }
 
 #[test]
+fn a_force_push_is_judged_by_its_own_target_ref() {
+    assert!(is_deny("git push -f origin HEAD:main"));
+    assert!(is_deny("git push --force-with-lease origin rc/1.4"));
+    assert!(is_deny("git fetch && git push --force origin master"));
+    // Protected names elsewhere on the line, or inside a longer path.
+    assert_eq!(
+        verdict("git rev-list --count origin/main..HEAD && git push --force-with-lease=refs/heads/fix/x:abc origin HEAD:fix/x"),
+        None
+    );
+    assert_eq!(
+        verdict("rm gates/src/a.rs && git push --force-with-lease origin 10f1b22:refs/heads/fix/x"),
+        None
+    );
+    assert_eq!(verdict("git push --force origin feat/maintenance"), None);
+}
+
+#[test]
 fn asks_before_destructive_local_commands() {
     assert!(is_ask("rm -rf ../some-repo"));
     assert!(is_ask("rm -rf /"));
     assert!(is_ask("rm -rf ~"));
     assert!(is_ask("sudo systemctl restart nginx"));
-    assert!(is_ask("pkill node"));
     assert!(is_ask("docker system prune"));
+}
+
+#[test]
+fn refuses_a_kill_by_name_and_leaves_the_lookup_alone() {
+    assert!(is_deny("pkill node"));
+    assert!(is_deny("killall Safari"));
+    assert!(is_deny("sleep 1; pkill -f \"port 61999\""));
+    assert_eq!(verdict("pgrep -lf codex_native_fixture"), None);
 }
 
 #[test]

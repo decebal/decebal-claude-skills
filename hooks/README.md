@@ -5,7 +5,7 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 
 | Subcommand | Event | Effect |
 |---|---|---|
-| `claude-guard pr-guard` | PreToolUse, Bash | Asks the user before `gh pr create` / `gh pr new` and branch creation while a PR this session created is open in that repo. Fails open |
+| `claude-guard pr-guard` | PreToolUse, Bash | Asks the user before `gh pr create` / `gh pr new` and branch creation while a PR this session created is open in that repo. The repo is the one the command runs in, following a leading `cd`. The prompt names the open PR and both paths: put the change on it, or open a second PR and merge the two later. Fails open |
 | `claude-guard stack-guard` | PreToolUse, Bash | Stacked PRs open as drafts, land bottom-up, keep one commit per author per layer, and are never pushed carrying a parent's stale commits. Fails open |
 | `claude-guard infra-guard` | PreToolUse, Bash | Denies or prompts on high-blast-radius commands, by blast radius rather than apparent simplicity |
 | `claude-guard bash-hygiene` | PreToolUse, Bash | Blocks `\| tee` and combined redirects. Rewrites a repairable `2>&1` instead of blocking it. Chains and substitutions pass: `infra-guard` classifies every segment |
@@ -115,7 +115,7 @@ error, unreadable payload or missing dependency allows the call.
 
 | Guard | Deny (blocked) | Ask (user prompted) | Rewrite | Fails open |
 |---|---|---|---|---|
-| `infra-guard` | Live-service mutation, IAM, `terraform apply`/`destroy`, storage and artefact deletion, namespace or PVC delete, publish, force-push to a protected branch, a wrapper chain that runs one of these | Other `kubectl`/`helm` writes, `pkill`, `sudo`, `rm -rf` on root/home/`..`, any mutation touching a prod token, `--all`/`-A` mutations, a chain touching infra with no clean match | none | Deep wrapper layer only; literal layer always runs. `INFRA_GUARD_OFF=1` turns a deny into an ask |
+| `infra-guard` | Live-service mutation, IAM, `terraform apply`/`destroy`, storage and artefact deletion, namespace or PVC delete, publish, force-push to a protected branch, `pkill`/`killall` (kill by PID instead), a wrapper chain that runs one of these | Other `kubectl`/`helm` writes, `kill -9`, `sudo`, `rm -rf` on root/home/`..`, any mutation touching a prod token, `--all`/`-A` mutations, a chain touching infra with no clean match | none | Deep wrapper layer only; literal layer always runs. `INFRA_GUARD_OFF=1` turns a deny into an ask |
 | `bash-hygiene` | `\| tee`, `&>`, piped or file-redirected `2>&1`; `/tmp` paths when `CLAUDE_SCRATCH_DIR` is set | none | A trailing `2>&1` that is the sole redirect is removed | Unparseable payload allows |
 | `pr-guard` | none | `gh pr create` / `gh pr new`, and branch creation, while a PR this session created is still open in that repo | none | No transcript, unreadable transcript, no GitHub remote, `gh` failing, 8 s deadline |
 | `stack-guard` | Stacked `gh pr create` without `--draft`, without an open parent, or not containing the parent's head; `gh pr ready`/`gh pr merge` on a PR not based on the default branch, or on a stack root with more than one commit by an author; with a gate context set, `gh pr merge` without `--match-head-commit <head>` or with that status not `success`; `git push` carrying commits already on the default branch, a merged parent's old head, or missing a moved parent's head; a second own commit on a stacked layer | none | none | No GitHub remote, `gh` failing, an object not in the local store, 8 s deadline |
@@ -236,9 +236,10 @@ run neither agent only if their repo's own pre-push hook does the same.
 
 Denies live-service mutation, IAM changes, `terraform apply`/`destroy`/state
 surgery (bare and `-chdir=`), storage and artefact deletion, `helm uninstall`,
-`kubectl delete` of a namespace or PVC, direct package publishes, and force-pushes
-to a protected branch. Prompts for other `kubectl`/`helm` writes, `pkill`-class
-commands, `sudo`, `rm -rf` on a root, home or `..` path, and any mutation touching
+`kubectl delete` of a namespace or PVC, direct package publishes, force-pushes
+to a protected branch, and `pkill`/`killall`, whose deny names the rewrite: list
+with `pgrep`, then `kill <pid>`. Prompts for other `kubectl`/`helm` writes,
+`kill -9`, `sudo`, `rm -rf` on a root, home or `..` path, and any mutation touching
 a production identifier.
 
 Production and non-production identifiers live in `prod-guard-tokens.txt`,
