@@ -30,7 +30,13 @@ No → `logDev`.
 - **Never write `notify("Could not X. Please try again.")`** — that tells the user
   nothing. Name what failed and what to do.
 - **Keep a pattern table** that maps raw backend errors to human messages plus an
-  action. When the backend adds a new error type, add a pattern; do not let it fall
+  action. **The table's fallback must never interpolate the raw error.** A
+  catch-all of the form `"Something went wrong: ${raw}"` turns every unmapped
+  backend string into user copy; one shipped "Validation failed: role brief
+  output does not match its contract" to production (2026-11-16). Unmapped means
+  a fixed sentence plus a link to the run or the logs, and the raw text goes to
+  `logDev`. Gate it: a test feeds the transformer raw backend strings and fails
+  if the output contains them. When the backend adds a new error type, add a pattern; do not let it fall
   through to the generic branch.
 - **Error copy must not loop.** "Reconnect to continue" on a screen with no
   reconnect control is a dead end. Link to the real setup destination, and never

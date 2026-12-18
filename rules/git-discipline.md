@@ -63,8 +63,12 @@ missing ([evidence-discipline.md](evidence-discipline.md)).
   `git rev-parse --abbrev-ref @{upstream}` must not name the trunk. A worktree
   branch made from `origin/main` tracks it: push with `git push -u origin HEAD:<branch>`.
 - Local branch name equals remote branch name.
-- A push the owner must approve (release, tag, publish): ask once with
-  AskUserQuestion, then run it yourself and verify with `git ls-remote`.
+- A push the owner must approve (release, tag, publish, a lease push a hook
+  or classifier blocked): ask once with AskUserQuestion, then run it yourself
+  and verify with `git ls-remote`. Never hand the owner a command to run. A
+  `claude-guard` deny is retried after the yes with `INFRA_GUARD_OFF=1`, which
+  turns it into a permission prompt; a child session reports the block to its
+  orchestrator, who asks.
 - No `git stash`, and no `checkout <ref> -- <path>`, `restore` or
   `reset --hard` on uncommitted work. Read other refs with `git show`.
 
