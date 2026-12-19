@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "skills/**"
+      - "plugins/**"
       - "tests/**"
       - "renovate.json"
       - ".github/workflows/test-skills.yml"
@@ -61,3 +62,9 @@ jobs:
           cargo fmt --check --manifest-path skills/ritual/scripts/Cargo.toml
           cargo clippy --locked --manifest-path skills/ritual/scripts/Cargo.toml --all-targets --all-features -- -D warnings
           cargo test --locked --manifest-path skills/ritual/scripts/Cargo.toml --all-targets --all-features
+
+      - name: Check posthog-growth doctor
+        run: |
+          cargo fmt --check --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml
+          cargo clippy --locked --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml --all-targets --all-features -- -D warnings
+          cargo test --locked --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml --all-targets --all-features

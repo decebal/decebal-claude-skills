@@ -3,12 +3,18 @@
   "owner": {
     "name": "decebal"
   },
-  "description": "Claude Code plugins from decebal-claude-skills. Skills under skills/ are copied; generators that write a skill into a repo ship here as plugins.",
+  "description": "Claude Code plugins from decebal-claude-skills. Skills under skills/ are copied; generators that write a skill into a repo, and skills that need a Claude Code and Codex install from one source, ship here as plugins.",
   "plugins": [
     {
       "name": "forge",
       "source": "./plugins/forge",
       "description": "forge-prove-it and forge-ticketing: census a repository, then write it a prove-it reviewer or a Jira ticketing skill calibrated to it.",
+      "category": "skill"
+    },
+    {
+      "name": "posthog-growth",
+      "source": "./plugins/posthog-growth",
+      "description": "posthog-growth: route each repo to its PostHog account, then give the bet AllSource's consent-gated client, settings baseline, growth instruments and server outcome outbox, checked by a Rust doctor.",
       "category": "skill"
     }
   ]

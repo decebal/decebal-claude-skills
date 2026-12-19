@@ -80,6 +80,7 @@ changed, `notion-database` schemas and views, `notion-preview` the review gate b
 |-------|---------|-----------------|
 | **find-skills** | Discover & install new skills | "find a skill for X", "how do I do X" |
 | **forge-prove-it** | Census this repo's gates, then write it a calibrated prove-it reviewer. Ships in the `forge` plugin (`/plugin install forge@decebal-claude-skills`), never under `skills/` | "generate a prove-it", "give this repo a feature reviewer" |
+| **posthog-growth** | One PostHog growth set-up per bet: account routing for the `posthog` MCP server, consent-gated client, settings baseline, draft instruments, server outbox, verification, Rust doctor. Ships in the `posthog-growth` plugin for Claude Code and Codex, never under `skills/` | "add posthog to this bet", "posthog mcp wrong account", "activation funnel", "analytics consent" |
 | **forge-ticketing** | Census this repo's Jira project, then write it a ticketing skill in house style. Ships in the `forge` plugin, never under `skills/` | "generate a ticketing skill", "forge ticketing for this repo" |
 
 ## Skill Locations

@@ -56,7 +56,7 @@ older than #97 still denies `cn approve`; rebuild from `main`.
 | Tool | Install | Check |
 |---|---|---|
 | Codex CLI | [Codex docs](https://developers.openai.com/codex/cli) | `codex --version` |
-| Skills | from decebal-codex-skills: copy or symlink `skills/<name>` into `~/.agents/skills/` for `ritual`, `ritual-full`, `semantic-isa`, `pr-proof`; `forge-prove-it` symlinked from this repo's `plugins/forge/skills/forge-prove-it` (this repo has no Codex marketplace) | the folders exist under `~/.agents/skills/` (or the repo's `.agents/skills/`) |
+| Skills | from decebal-codex-skills: copy or symlink `skills/<name>` into `~/.agents/skills/` for `ritual`, `ritual-full`, `semantic-isa`, `pr-proof`; `forge-prove-it` symlinked from this repo's `plugins/forge/skills/forge-prove-it` (this repo's Codex marketplace, `.agents/plugins/marketplace.json`, lists only `posthog-growth`) | the folders exist under `~/.agents/skills/` (or the repo's `.agents/skills/`) |
 | codex-guard | from decebal-codex-skills: `cargo install --path gates/rust/codex-guard`, then register the hooks as its `configs/hooks.json` shows in `~/.codex/hooks.json` and trust them | `command -v codex-guard`; `~/.codex/hooks.json` names `codex-guard infra-guard`, `bash-hygiene` and `pr-guard` |
 | graphify for Codex | `graphify codex install` in the repo | the repo's `AGENTS.md` has graphify's section |
 

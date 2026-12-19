@@ -28,4 +28,7 @@ cargo test --manifest-path skills/report-press/scripts/Cargo.toml --all-targets 
 cargo fmt --check --manifest-path skills/ritual/scripts/Cargo.toml
 cargo clippy --manifest-path skills/ritual/scripts/Cargo.toml --all-targets --all-features -- -D warnings
 cargo test --manifest-path skills/ritual/scripts/Cargo.toml --all-targets --all-features
+cargo fmt --check --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml
+cargo clippy --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml --all-targets --all-features -- -D warnings
+cargo test --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml --all-targets --all-features
 ```

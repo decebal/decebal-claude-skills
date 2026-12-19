@@ -1,0 +1,16 @@
+{
+  "name": "posthog-growth",
+  "version": "0.1.0",
+  "description": "One PostHog growth set-up for every bet: account routing for the posthog MCP server, a consent-gated browser client, the project settings baseline, draft growth instruments, a server outcome outbox, verification, and a Rust doctor that checks routing, the client contract and the project settings.",
+  "author": {
+    "name": "decebal"
+  },
+  "keywords": [
+    "posthog",
+    "analytics",
+    "growth",
+    "consent",
+    "experiments"
+  ],
+  "displayName": "PostHog growth"
+}
