@@ -55,6 +55,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 ├── plugins/forge/skills/       # Forges: census a repo, write it a skill; ship only as the `forge` plugin, never copied
 │   ├── forge-prove-it/         # Census a repo's gates → write it a prove-it reviewer
 │   └── forge-ticketing/        # Census a repo's Jira project → write it a ticketing skill
+├── plugins/posthog-growth/skills/posthog-growth/ # One PostHog growth set-up per bet + Rust doctor; Claude Code and Codex plugin
 ├── rules/                      # Portable rule fragments — @-import into any CLAUDE.md
 │   ├── git-discipline.md       # Dead-branch guard, squash merges, branch/push rules
 │   ├── evidence-discipline.md  # Verify the artifact, not the exit code; read state, never guess
@@ -168,6 +169,9 @@ Some skills bundle runnable scripts (not just instructions):
   `build` prints it as one self-contained, newspaper-style HTML page with an
   animated Markdy diagram per section (CSS, renderer and Markdy 1.5.7 inlined),
   printed in the compiled-in Wolven Tech brand. See [`skills/report-press/examples/explainer.html`](skills/report-press/examples/explainer.html).
+- **`posthog-growth`** — Rust `posthog-growth-doctor` CLI: checks the repo's `posthog` MCP
+  routing in Claude Code and Codex against the account registry, the consent-gated
+  `posthog.init` contract, and the PostHog project settings baseline; never prints a key.
 - **`skill-rank`** — Rust `skill-rank` CLI: rates every installed Claude and Codex skill with TypeSafe Jev, keeps the best-rated inside each host's listing budget, and searches the rest by rating.
 
 The guard-rail hooks are runnable too — four PreToolUse/PostToolUse guards in one
@@ -193,6 +197,7 @@ cargo test --manifest-path gates/rust/Cargo.toml                   # 307, every 
 cargo test --manifest-path skills/claude-seo/scripts/Cargo.toml   # unit + CLI fixtures
 cargo test --manifest-path skills/aso-lint/scripts/Cargo.toml     # unit + CLI fixtures
 cargo test --manifest-path skills/report-press/scripts/Cargo.toml # story, lint, markup, page
+cargo test --manifest-path plugins/posthog-growth/skills/posthog-growth/scripts/Cargo.toml # registry, routing, client, settings
 ```
 
 CI runs them on every push to `skills/**` or `tests/**` via
@@ -219,6 +224,14 @@ they ship as a plugin and are never copied into `~/.claude/skills/` or a repo. I
 ```text
 /plugin marketplace add decebal/decebal-claude-skills
 /plugin install forge@decebal-claude-skills
+```
+
+`posthog-growth` installs from the same source in both CLIs:
+
+```text
+/plugin install posthog-growth@decebal-claude-skills     # Claude Code
+codex plugin marketplace add decebal/decebal-claude-skills
+codex plugin add posthog-growth@decebal-claude-skills   # Codex (.agents/plugins/marketplace.json)
 ```
 
 For Claude Desktop: upload the skill folder (SKILL.md + scripts) via Settings → Skills.

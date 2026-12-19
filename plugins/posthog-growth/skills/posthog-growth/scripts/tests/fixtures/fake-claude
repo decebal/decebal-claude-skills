@@ -1,0 +1,11 @@
+#!/bin/sh
+# Stands in for `claude mcp get posthog` in tests.
+cat <<EOF
+posthog:
+  Scope: User config (available in all your projects)
+  Status: ✔ Connected
+  Type: http
+  URL: https://mcp-eu.posthog.com/mcp
+  Headers:
+    Authorization: Bearer \${POSTHOG_API_KEY}
+EOF

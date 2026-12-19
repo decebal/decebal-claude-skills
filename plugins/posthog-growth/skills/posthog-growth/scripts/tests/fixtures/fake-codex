@@ -1,0 +1,9 @@
+#!/bin/sh
+# Stands in for `codex mcp get posthog` in tests.
+cat <<EOF
+posthog
+  enabled: true
+  transport: streamable_http
+  url: https://mcp-eu.posthog.com/mcp
+  bearer_token_env_var: POSTHOG_API_KEY
+EOF

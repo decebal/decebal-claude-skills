@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "default": "allsource-eu",
+  "accounts": [
+    {
+      "name": "allsource-eu",
+      "region": "eu",
+      "mcp_url": "https://mcp-eu.posthog.com/mcp",
+      "api_host": "https://eu.posthog.com",
+      "ingest_host": "https://eu.i.posthog.com",
+      "key_env": "POSTHOG_API_KEY",
+      "project_id": 405546,
+      "project_name": "AllSource Production",
+      "repos": ["all-source-os/all-source"]
+    },
+    {
+      "name": "longhand-us",
+      "region": "us",
+      "mcp_url": "https://mcp.posthog.com/mcp",
+      "api_host": "https://us.posthog.com",
+      "ingest_host": "https://us.i.posthog.com",
+      "key_env": "POSTHOG_MCP_TOKEN",
+      "project_id": null,
+      "project_name": null,
+      "repos": ["technical-leaders/longhand"]
+    }
+  ]
+}

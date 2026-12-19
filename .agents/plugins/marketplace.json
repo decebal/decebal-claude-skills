@@ -1,0 +1,20 @@
+{
+  "name": "decebal-claude-skills",
+  "interface": {
+    "displayName": "decebal-claude-skills"
+  },
+  "plugins": [
+    {
+      "name": "posthog-growth",
+      "source": {
+        "source": "local",
+        "path": "./plugins/posthog-growth"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
