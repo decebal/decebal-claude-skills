@@ -1,0 +1,45 @@
+// Fill every <...>. Gate: npx wrangler deploy --dry-run --outdir <scratch>
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "<worker-name>",
+  // Delete "main" for an assets-only site: no Worker code runs at all.
+  "main": "src/worker.ts",
+  // Pin to the day the project was last tested; bump deliberately, never "today".
+  "compatibility_date": "2026-12-19",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": false,
+  // A per-request invocation log stores the URL (query string included) and
+  // headers (client IP via cf-connecting-ip). Set false when the Worker
+  // promises not to keep request data; console.log lines still land.
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": { "enabled": true, "invocation_logs": true }
+  },
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    // "404-page" serves the nearest 404.html. An SPA sets
+    // "single-page-application" AND uses templates/spa-worker.ts with
+    // "/assets/*" added below: SPA mode alone answers a missing asset with
+    // 200 index.html.
+    "not_found_handling": "404-page",
+    // Only these paths invoke the Worker; every other request is a free asset hit.
+    "run_worker_first": ["/api/*"]
+  },
+  // Custom domain only when the hostname has no record yet. A hostname that
+  // already serves traffic keeps its proxied record and takes a route instead:
+  // { "pattern": "<www.example.com>/*", "zone_name": "<example.com>" }
+  "routes": [{ "pattern": "<www.example.com>", "custom_domain": true }],
+  "vars": { "APP_ENV": "production" },
+  // Bindings below are NOT inherited by env.* blocks: repeat each one there.
+  // "d1_databases": [{ "binding": "DB", "database_name": "<db>", "database_id": "<id>" }],
+  // "kv_namespaces": [{ "binding": "KV", "id": "<id>" }],
+  // "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "<bucket>" }],
+  "env": {
+    "staging": {
+      "routes": [{ "pattern": "<staging.example.com>", "custom_domain": true }],
+      "vars": { "APP_ENV": "staging" }
+    }
+  }
+}

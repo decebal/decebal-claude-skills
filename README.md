@@ -30,6 +30,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── elixir-expert/          # Phoenix/OTP: supervision, Rustler NIFs, Ecto (+ 2 refs)
 │   ├── fastify-expert/         # Fastify APIs: plugins, hooks, JWT, inject() tests (+ 2 refs)
 │   ├── gcp-cloudrun/           # Cloud Run deploy/rollback, Terraform, cold-start (+ 2 refs)
+│   ├── cloudflare-deploy/      # Workers Static Assets: triage, DNS/SSL, versions/canary/rollback, cache, cost (+ 5 refs, template)
 │   ├── perf-review/            # App-level hot-path performance review (+ 4 refs)
 │   ├── wasm-development/       # WASM: Emscripten + wasm-pack, JS boundary, opt (+ 5 refs)
 │   ├── protobuf-grpc/          # protobuf-es/buf, envelope encryption, compat (+ 5 refs)
@@ -118,6 +119,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── ritual-explained.html   # one real flow, measured, as a report-press page (.md source beside it)
 │   ├── ritual-proof/           # the proof run's log, epic trail and step files
 │   ├── plans/                  # Dated plans, e.g. Codex parity for rules, guards, skills
+│   ├── offers/                 # Client-facing service offers, e.g. Cloudflare hosting (drafts until priced)
 │   ├── rules-reference/        # Incidents and measurements behind rules/, read on demand
 │   ├── target-dir-cleanup.md   # Evicting idle Cargo build dirs; the tool survey behind it
 │   └── token-efficiency.md     # Context window optimization
@@ -131,7 +133,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 | **Portable Rules** | [rules/README.md](rules/README.md) | 22 stack-agnostic rule fragments, each with the incident that produced it; file-type rules load only when a matching file is read |
 | **Gates** | [gates/README.md](gates/README.md) | The tooling the rules reference — hooks, scope classifier, drift check |
 | **Getting Started** | [configs/settings.json](configs/settings.json) | Global settings with extended thinking, LSP, status line |
-| **Skills (full source)** | [skills/](skills/) | 65 skills with SKILL.md + all reference files |
+| **Skills (full source)** | [skills/](skills/) | 66 skills with SKILL.md + all reference files |
 | **CLAUDE.md Templates** | [templates/](templates/) | Battle-tested templates for different project types |
 | **Skills Guide** | [skills-guide/overview.md](skills-guide/overview.md) | Skills inventory, authoring guide, PRD → beads pipeline |
 | **MCP Servers** | [docs/mcp-servers.md](docs/mcp-servers.md) | GitHub, Linear, Slack, Supabase, Firebase, and more |
@@ -144,6 +146,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 | **Guard-rail hooks** | [hooks/README.md](hooks/README.md) | One-open-PR guard, blast-radius guard, Bash hygiene, prompt-number guard, comment hygiene — install steps + pattern list |
 | **Harness unhobbling audit** | [docs/reports/2026-12-10-harness-unhobbling-audit.md](docs/reports/2026-12-10-harness-unhobbling-audit.md) | The global harness checked against "Unhobbling agent harnesses": what was removed, what was kept, what was not measured |
 | **Compute cost exercise** | [docs/reports/2026-12-15-compute-cost-exercise.md](docs/reports/2026-12-15-compute-cost-exercise.md) | Measured agent-hours and concurrency priced against Cloudroom, Hetzner and a physical machine; the monthly re-run method |
+| **Offer: Cloudflare hosting** | [docs/offers/cloudflare-deploy.md](docs/offers/cloudflare-deploy.md) | Draft client offer built on the `cloudflare-deploy` skill: what we set up, the checklist, what the client owns, evidence handed over; prices left for the owner |
 | **Jev with Claude Code** | [docs/jev-with-claude-code.md](docs/jev-with-claude-code.md) | TypeSafe's plugin, the SDKs, and letting Claude ask Jev at its own decision points |
 | **AI spend routing** | [docs/plans/2026-12-14-ai-cost-routing.md](docs/plans/2026-12-14-ai-cost-routing.md) | Current subscriptions and measured usage, which plan feeds which `hc` lane, the cuts and the two-week trial that decides them |
 | **Codex parity** | [docs/plans/2026-09-30-codex-parity.md](docs/plans/2026-09-30-codex-parity.md) | What Codex does with instructions, hooks, execpolicy and skills, verified against its source, and how the rules, guards and skills here reach it |
