@@ -42,6 +42,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bot-precheck"
+version = "0.1.0"
+dependencies = [
+ "owned-process",
+ "sha2",
+ "tempfile",
+]
+
+[[package]]
 name = "build-output-secret-scan"
 version = "0.1.0"
 dependencies = [

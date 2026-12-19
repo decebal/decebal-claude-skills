@@ -25,6 +25,7 @@ resolver = "2"
 members = [
   "agent-usage",
   "authority-check",
+  "bot-precheck",
   "build-output-secret-scan",
   "check-no-id-refs",
   "check-test-hangs",
