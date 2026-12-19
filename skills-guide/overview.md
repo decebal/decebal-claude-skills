@@ -73,6 +73,7 @@ changed, `notion-database` schemas and views, `notion-preview` the review gate b
 | **elixir-expert** | Phoenix/OTP: supervision trees, Rustler NIFs, Ecto, releases | "Phoenix", "GenServer", "supervisor", "Rustler NIF", "mix release" |
 | **fastify-expert** | Fastify APIs: plugins, lifecycle hooks, JWT, `inject()` tests | "fastify", "route plugin", "preHandler hook", "fastify jwt" |
 | **gcp-cloudrun** | Cloud Run deploy/rollback, Terraform, cold-start/OOM debug | "deploy to cloud run", "rollback deployment", "terraform cloud run" |
+| **cloudflare-deploy** | Any web project to Workers Static Assets: static/Worker/server triage, zone + DNS + Full (strict), pinned `wrangler.jsonc`, versions upload → canary → rollback, cache checks, storage choice, dated cost; production actions prepared for a human | "deploy to cloudflare", "wrangler.jsonc", "cf-cache-status", "cloudflare rollback", "fly to cloudflare" |
 
 ### Meta
 
