@@ -1,0 +1,19 @@
+# bot-precheck — an Orca automation precheck that lets a scheduled bot run only
+# when a command's output changed since the last check, so a model is called
+# for news and not for every tick (docs/plans/2026-12-18-orca-bot-experiments.md).
+[package]
+name = "bot-precheck"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+owned-process.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
