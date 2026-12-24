@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use gates_config::Config;
 use pr_pipeline::args::{self, Args};
-use pr_pipeline::badges::{self, Confidence};
+use pr_pipeline::badges::{self, Confidence, Implementation};
 use pr_pipeline::board::{entry, needs_merge_check, sort, Board};
 use pr_pipeline::bucket::{Bucket, Mergeable};
 use pr_pipeline::lane::Lane;
@@ -127,8 +127,10 @@ fn run_badges(
                 continue;
             }
         };
-        let confidence = Confidence::of(Marker::latest(&pr.reviews).as_ref(), &pr.head_ref_oid);
-        let block = badges::block(badges::head_time(&pr), &confidence);
+        let latest = Marker::latest(&pr.reviews);
+        let confidence = Confidence::of(latest.as_ref(), &pr.head_ref_oid);
+        let implementation = Implementation::of(&pr, latest.as_ref());
+        let block = badges::block(badges::head_time(&pr), &implementation, &confidence);
         let body = badges::splice(&pr.body, &block);
         if body == pr.body {
             println!("#{number}: unchanged ({confidence:?})");

@@ -1,13 +1,59 @@
-//! The Age and Confidence badges at the top of a PR body, in the shape Mend
-//! Renovate puts on dependency PRs.
+//! The Age, Implementation and Confidence badges at the top of a PR body, in
+//! the shape Mend Renovate puts on dependency PRs.
 //!
 //! Age is a shields.io date badge on the head commit's time, which shields
 //! rewords on every view ("13 hours ago"), so it stays current without a
-//! rerun. Confidence is the latest prove-it or pipeline verdict, and only
+//! rerun. Implementation says whether the head still has to change before it
+//! can merge. Confidence is the latest prove-it or pipeline verdict, and only
 //! counts when it reviewed the current head.
 
 use crate::marker::{Marker, Verdict};
 use crate::model::Pr;
+
+/// Whether the code on the PR is finished, read from the PR alone. A conflict
+/// with the trunk needs a merge-tree, so only `triage` sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Implementation {
+    /// Labelled `needs-implementation`: the behaviour it specifies is not built.
+    NotBuilt,
+    /// A draft, an author with more than one commit, or open findings at the head.
+    InProgress,
+    Done,
+}
+
+impl Implementation {
+    pub fn of(pr: &Pr, marker: Option<&Marker>) -> Implementation {
+        if pr.needs_implementation() {
+            return Implementation::NotBuilt;
+        }
+        let findings_at_head = marker.is_some_and(|m| {
+            m.reviewed(&pr.head_ref_oid)
+                && matches!(m.verdict, Verdict::Findings(_) | Verdict::ClaimsFalse(_))
+        });
+        let uncollapsed = pr.commits_per_author().values().any(|n| *n > 1);
+        if pr.is_draft || uncollapsed || findings_at_head {
+            Implementation::InProgress
+        } else {
+            Implementation::Done
+        }
+    }
+
+    fn message(&self) -> &'static str {
+        match self {
+            Implementation::NotBuilt => "not built",
+            Implementation::InProgress => "in progress",
+            Implementation::Done => "done",
+        }
+    }
+
+    fn color(&self) -> &'static str {
+        match self {
+            Implementation::NotBuilt => "red",
+            Implementation::InProgress => "blue",
+            Implementation::Done => "brightgreen",
+        }
+    }
+}
 
 pub const START: &str = "<!-- pr-badges -->";
 pub const END: &str = "<!-- /pr-badges -->";
@@ -70,10 +116,19 @@ pub fn head_time(pr: &Pr) -> Option<i64> {
 }
 
 /// The badge table, between its start and end markers.
-pub fn block(head_time: Option<i64>, confidence: &Confidence) -> String {
+pub fn block(
+    head_time: Option<i64>,
+    implementation: &Implementation,
+    confidence: &Confidence,
+) -> String {
     let age = head_time.map_or_else(
         || "https://img.shields.io/badge/age-unknown-lightgrey".to_owned(),
         |t| format!("https://img.shields.io/date/{t}?label=age"),
+    );
+    let implementation = format!(
+        "https://img.shields.io/static/v1?label=implementation&message={}&color={}",
+        encode(implementation.message()),
+        implementation.color()
     );
     let confidence = format!(
         "https://img.shields.io/static/v1?label=confidence&message={}&color={}",
@@ -81,7 +136,7 @@ pub fn block(head_time: Option<i64>, confidence: &Confidence) -> String {
         confidence.color()
     );
     format!(
-        "{START}\n| Age | Confidence |\n|---|---|\n| ![age]({age}) | ![confidence]({confidence}) |\n{END}"
+        "{START}\n| Age | Implementation | Confidence |\n|---|---|---|\n| ![age]({age}) | ![implementation]({implementation}) | ![confidence]({confidence}) |\n{END}"
     )
 }
 
