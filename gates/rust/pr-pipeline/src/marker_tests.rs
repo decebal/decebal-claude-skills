@@ -125,6 +125,15 @@ fn a_prove_it_review_is_read_as_a_verdict_at_the_commit_it_was_posted_on() {
             Verdict::Findings(3),
         ),
         ("🔴 DON'T MERGE", Verdict::Findings(1)),
+        (
+            "## prove-it · 🟡 MERGE AFTER CHECK — 1 thing nobody tested\n\nbody",
+            Verdict::HandChecks(1),
+        ),
+        ("# prove-it 🟢 MERGE", Verdict::Clean),
+        (
+            "**prove-it** @ 8b1f3d1cc\n\n🔴 DON'T MERGE — 1 thing broken, fix on this PR",
+            Verdict::Findings(1),
+        ),
     ];
     for (body, verdict) in cases {
         let m = Marker::latest(&[prove_it(body, HEAD)]).expect(body);

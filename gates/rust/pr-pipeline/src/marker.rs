@@ -113,15 +113,17 @@ impl Marker {
             .map(|(_, m)| m)
     }
 
-    /// A prove-it review opens with its verdict line (`🟢 MERGE`, `🟡 MERGE
-    /// AFTER CHECK — <n> …`, `🔴 DON'T MERGE — <n> …`) and GitHub records the
-    /// commit it was posted against, which is the head it reviewed.
+    /// A prove-it review states its verdict (`🟢 MERGE`, `🟡 MERGE AFTER CHECK
+    /// — <n> …`, `🔴 DON'T MERGE — <n> …`) within its first lines: bare, as a
+    /// `## prove-it · <verdict>` heading, or under a `**prove-it** @ <sha>`
+    /// title. GitHub records the commit it was posted against, which is the
+    /// head it reviewed.
     pub fn from_prove_it(review: &Review) -> Option<Marker> {
         let sha = review.commit.as_ref().map(|c| c.oid.as_str())?;
         if !is_sha(sha) {
             return None;
         }
-        let first = review.body.lines().next()?.trim();
+        let first = review.body.lines().take(5).find_map(verdict_line)?;
         let count = || {
             first
                 .split_once('—')
@@ -155,6 +157,20 @@ impl Marker {
     pub fn reviewed(&self, head: &str) -> bool {
         !head.is_empty() && (head.starts_with(&self.sha) || self.sha.starts_with(head))
     }
+}
+
+/// The line from its verdict emoji on, when everything before the emoji is
+/// heading decoration or the `prove-it` title. A verdict emoji inside prose
+/// is not a verdict line.
+fn verdict_line(line: &str) -> Option<&str> {
+    let line = line.trim();
+    let at = line.find(['🟢', '🟡', '🔴'])?;
+    let prefix = &line[..at];
+    let decoration = prefix
+        .replace("prove-it", "")
+        .chars()
+        .all(|c| matches!(c, '#' | '*' | '·' | ' '));
+    decoration.then(|| &line[at..])
 }
 
 fn is_sha(s: &str) -> bool {
