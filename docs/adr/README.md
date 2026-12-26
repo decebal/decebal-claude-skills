@@ -5,4 +5,4 @@ design, rejected alternatives, security and privacy, and consequences.
 
 | ADR | Decision | Status |
 |---|---|---|
-| [0001](0001-hc-runtime-routing.md) | Route read-only hc-orchestrate lanes to Codex, shadow first | proposed |
+| [0001](0001-hc-runtime-routing.md) | Route builder lanes to pi by code, guard every pi lane, shadow first | proposed |

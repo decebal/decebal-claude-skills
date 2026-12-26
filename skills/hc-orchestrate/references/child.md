@@ -46,7 +46,9 @@ when a parent relays to you: your next incoming message would answer it.
 - Start no terminals, workflows or agents unless the brief grants it, and then
   only the kind and count it names.
 - No push, merge, ready-for-review, release or tracker write without the token
-  the brief names (`GATES GO <head>`).
+  the brief names (`GATES GO <head>`). A pi lane gets no token: it commits in
+  its clone, writes its report to the path its task names, and stops; it has
+  no `hc` and no network.
 - Builds run under the shared lock (`cos lock run -- <cmd>` or the brief's
   wrapper), one at a time. Never narrow a gate to fit the time cap; split it.
 - On `"Stop now"` from your parent: finish the current tool call, start nothing

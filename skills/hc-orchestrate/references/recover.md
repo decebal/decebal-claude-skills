@@ -47,6 +47,9 @@ status is still running: leave it.
 | Session was a short lane whose brief file says everything | start it fresh in its worktree with the same brief |
 | Terminal lost entirely | `hc run --bg --no-parent --outlive-parent --name <same name> ... claude --resume <id> ...` |
 | Terminal kept (`hc get` shows `keep: true`) and its program reported a resume command | `hc keep` already restarted it; check before sending anything |
+| A pi lane's terminal is gone (label `harness=pi-*`) | `hc rm <lane>`, then `hc-route launch --decision-id <id> --resume`: same lane directory and session, fresh guard nonce. Never `hc keep` a pi lane |
+| A pi lane stopped on its provider's limit | `hc-route collect`, then `hc-route outcome --decision-id <id> --result failed --hit-quota`, then `advise` again with the same flags |
+| A private pi lane with `ollama` down | ask the owner; never relaunch it on a remote provider or Claude |
 
 Wait for each to load (`hc read <t> --lines 0`), then send one message:
 

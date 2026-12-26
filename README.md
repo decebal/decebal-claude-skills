@@ -16,7 +16,7 @@ This repo captures patterns and configurations used across 25+ projects spanning
 │   ├── dev-browser/            # Browser automation (Playwright)
 │   ├── docker-expert/          # Docker optimization & security
 │   ├── find-skills/            # Skill discovery & install
-│   ├── hc-orchestrate/         # Default delegation: 2-4 hc sessions, roles, worktrees, briefs, recovery (+ 6 refs)
+│   ├── hc-orchestrate/         # Default delegation: hc sessions, roles, worktrees, briefs, recovery, sandboxed pi lanes via hc-route (+ 7 refs)
 │   ├── pr-proof/               # Build the HTML evidence report a PR ships (+ template)
 │   ├── mcp-builder/            # MCP server creation guide
 │   ├── rust-clean-architecture/ # Rust layering enforced as a test (domain ← infra)

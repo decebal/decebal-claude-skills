@@ -1,0 +1,20 @@
+{
+  "network": {"allowedDomains": [], "deniedDomains": [], "allowLocalBinding": false},
+  "filesystem": {
+    "denyRead": ["${HOME}", "/private/tmp", "/tmp", "/private/var/folders", "/Volumes", "/Users/Shared"],
+    "allowRead": [
+      "${LANE}", "${GIT_OBJECTS}",
+      "${HOME}/.rustup", "${HOME}/.cargo/bin", "${HOME}/.cargo/registry", "${HOME}/.cargo/git",
+      "${SHARE}", "${RULES}",
+      "${HOME}/.claude/prod-guard-tokens.txt", "${HOME}/.claude/infra-guard-kosher.txt",
+      "${GUARD_DIR}", "${LOCK}"
+    ],
+    "allowWrite": ["${LANE}", "${LOCK}"],
+    "denyWrite": [
+      "${LANE}/policy.json", "${LANE}/sandbox.json", "${LANE}/task.md",
+      "${LANE}/repo/.git/config", "${LANE}/repo/.git/hooks",
+      "${LANE}/agent/settings.json", "${LANE}/agent/models.json"
+    ]
+  },
+  "allowPty": false
+}

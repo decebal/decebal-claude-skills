@@ -86,7 +86,8 @@ hc read <name> --lines 0   # a trust dialog may need: hc keys <name> down enter
 
 Launch the rest only after the first one is working. Then write the roster to
 `~/.local/state/hc-orchestrate/<batch>/roster.md` (name, terminal id, role,
-worktree) and show the owner the same table.
+harness, worktree, and the `hc-route` decision id for a pi lane) and show the
+owner the same table.
 
 ## 5. Queue
 

@@ -17,6 +17,10 @@ pub struct Segment {
     pub stdin: Option<String>,
     /// The `<<WORD` delimiter.
     pub heredoc: Option<String>,
+    /// Targets of `>`, `>>`, `&>`, `>|`, `<>` and `>&file`.
+    pub writes: Vec<String>,
+    /// Ended by a lone `&`, so it runs in the background.
+    pub background: bool,
     /// Reached through a `|`.
     pub piped: bool,
 }
@@ -98,6 +102,7 @@ enum Pending {
     Word,
     Stdin,
     Heredoc,
+    Write,
     Discard,
 }
 
@@ -122,6 +127,7 @@ impl Lexer {
             Pending::Word => self.seg.words.push(w),
             Pending::Stdin => self.seg.stdin = Some(w),
             Pending::Heredoc => self.seg.heredoc = Some(w),
+            Pending::Write => self.seg.writes.push(w),
             Pending::Discard => {}
         }
     }
@@ -195,6 +201,7 @@ impl Lexer {
         }
         if self.chars.get(i) == Some(&'&') {
             i += 1;
+            let from = i;
             while self
                 .chars
                 .get(i)
@@ -202,11 +209,15 @@ impl Lexer {
             {
                 i += 1;
             }
+            if i == from && op.contains('>') {
+                self.pending = Pending::Write;
+            }
             return i;
         }
         self.pending = match op.as_str() {
             "<" => Pending::Stdin,
             "<<" => Pending::Heredoc,
+            o if o.contains('>') => Pending::Write,
             _ => Pending::Discard,
         };
         i
@@ -285,6 +296,9 @@ pub fn segments(line: &str) -> Vec<Segment> {
             }
             ';' | '\n' | '(' | ')' | '&' | '|' => {
                 let doubled = (c == '&' || c == '|') && next == Some(c);
+                if c == '&' && !doubled && (i == 0 || lx.chars[i - 1] != '|') {
+                    lx.seg.background = true;
+                }
                 lx.end_segment(i, c == '|' && !doubled);
                 if doubled {
                     i += 1;
