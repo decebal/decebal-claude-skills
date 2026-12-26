@@ -17,6 +17,7 @@ binary** — [`gates/rust/claude-guard`](../gates/rust/claude-guard).
 | `claude-guard disk-guard` | PreToolUse + PostToolUse, every tool | Warns under 5% free on any watched volume; under 2% denies every tool except AskUserQuestion, Read, Glob, Grep and cleanup-only Bash until the user answers; the reclaim session is exempt |
 | `claude-guard disk-watch` | launchd, every 30 s | Under 3% free, starts the reclaim session; under 1%, pauses build and install processes with SIGSTOP (sparing the reclaim session's) and resumes them once space is back |
 | `claude-guard disk-reclaim` | launchd job `disk-watch` kicks | One headless Claude Code session that frees space, with a deadline and a cleanup-only tool allowlist |
+| `claude-guard pi-lane` | `pi-guard.ts`, every pi lane tool call | Reads `{tool,input,lane}`, checks it against `<lane>/policy.json` (wrapper-stripped command rules, a git subcommand allowlist, redirect and write targets resolved through symlinks, then `infra-guard` in-process) and prints one `allow`/`deny` line; logs one `guard.jsonl` line per call with no command text. Fails closed: unknown tool or missing policy denies, a bad request exits non-zero |
 | `claude-guard trust '<cmd>'` | — | Vet a wrapper chain, record the judgement as a content hash |
 
 ## Why a binary and not shell

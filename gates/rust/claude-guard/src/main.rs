@@ -14,6 +14,7 @@
 //! claude-guard disk-watch         # launchd tick; `disk-watch install` loads it
 //! claude-guard release-guard      # PreToolUse, Bash (waits while a release gate runs)
 //! claude-guard disk-reclaim       # launchd job disk-watch kicks: one space-freeing session
+//! claude-guard pi-lane           # pi-guard.ts, every pi lane tool call (fails closed)
 //! claude-guard trust '<command>'  # vet a wrapper chain, record the judgement
 //! claude-guard guards             # the hook subcommands this build has, one per line
 //! claude-guard doctor             # registered hooks this build lacks, and where it came from
@@ -40,6 +41,7 @@ mod doctor;
 mod handoff_guard;
 mod hook;
 mod infra;
+mod pi_lane;
 mod pr_guard;
 mod prompt_number;
 mod release_guard;
@@ -83,7 +85,7 @@ pub fn build_stamp() -> String {
 
 fn usage() -> String {
     format!(
-        "usage: claude-guard <{}|disk-watch|disk-reclaim|trust|guards|doctor|--version>",
+        "usage: claude-guard <{}|pi-lane|disk-watch|disk-reclaim|trust|guards|doctor|--version>",
         GUARDS.join("|")
     )
 }
@@ -102,6 +104,10 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let sub = args.first().map(String::as_str).unwrap_or("");
 
+    // Before the hook path: an unparseable request here must deny, not allow.
+    if sub == "pi-lane" {
+        return pi_lane::run();
+    }
     if sub == "trust" {
         return trust::run(args.get(1).map(String::as_str).unwrap_or(""));
     }

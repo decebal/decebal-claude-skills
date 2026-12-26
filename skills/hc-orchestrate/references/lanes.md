@@ -65,6 +65,10 @@ exact head it applies to: `"From <parent>: GATES GO <item> head <sha>"`. A lane
 that pushed without one is told `"Stop now: no more git or cargo"` and its push
 is reviewed before anything else.
 
+A pi lane never pushes and gets no `GATES GO`: it commits in its own clone and
+writes its report. The parent runs `hc-route collect`, `gate`, the end-of-batch
+review and `land`, then pushes itself (SKILL.md § Pick the harness per lane).
+
 ## Clean up
 
 After a lane's work is verified on the remote: `hc kill <item>`, `hc rm <item>`,

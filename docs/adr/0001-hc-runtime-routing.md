@@ -1,361 +1,557 @@
-# 0001. Route read-only hc-orchestrate lanes to Codex, shadow first
+# 0001. Route hc-orchestrate builder lanes to pi by code, sandbox and guard them, shadow first
 
-Date: 2026-12-14. Status: proposed.
+Date: 2026-12-26. Status: proposed; rollout step 1 approved by the owner on 2026-12-26 as a
+shaping bet, the rest awaits re-review.
 
 ## Decision
 
-`hc-orchestrate` gains a routing step at spawn time. A Rust binary, `hc-route`, decides in code
-whether a lane may run on Codex CLI instead of Claude Code. In version 1 only read-only lanes
-(scout, investigator, reviewer) that need no build are eligible, and they run as
-`codex exec -s read-only` with approvals off, which asks nothing and, once a Build check proves it
-under the real Codex rules, cannot commit or push. When code allows Codex,
-Jev (TypeSafe System One) answers three questions about the lane, used only to choose between the
-two and to pick model and effort; no answer can make Codex eligible. `hc-route launch` starts the
-lane with `hc run` and logs the advice, the launch and, later, the outcome. The tool ships in
-shadow mode, where Claude is launched as today. Codex outcomes come from a follow mode that the
-owner turns on per lane kind, and a kind becomes active only when those outcomes pass the
-promotion rule. Writing lanes (builder, tester), pi and `cos agents spawn` are out of version 1.
+`hc-orchestrate` already says which harness each lane runs on (`SKILL.md` § Pick the harness per
+lane): orchestrator, conductor, reviewer, scout and investigator on `claude`; builder and tester
+lanes on well-understood work on `pi` through the ChatGPT or Grok plans, OpenRouter on overflow,
+and a local Ollama model for private data. That table is the baseline. This decision adds three
+things to it.
+
+1. **Every pi lane runs in its own clone, behind a guard, with every shell command in an OS
+   sandbox.** The lane gets a private clone of the branch, not a linked worktree, so nothing it
+   does to git reaches the orchestrator's repository; the orchestrator fetches its commits. pi
+   itself runs with a scrubbed environment, its own copy of one provider's credentials, no
+   extensions but `pi-guard`, no MCP and no skills. `pi-guard` sends every tool call to
+   `claude-guard pi-lane`, which refuses shared-state commands and out-of-lane file access, and it
+   runs every allowed shell command under Anthropic's sandbox runtime (`srt`): no network, writes
+   only inside the lane directory and the build lock, reads only from an allowlist. That stops a
+   lane, and any code it runs, from pushing, opening a PR, publishing, reaching the tracker or
+   reading the owner's credentials. The orchestrator pushes after its gates and the Claude review.
+2. **`hc-route` applies the table in code.** A Rust binary decides from the lane's role, its
+   declared confidence tier, its declared writes, a scan of its own text and live provider signals
+   whether a lane may leave Claude and which provider it gets. Jev (TypeSafe System One) answers
+   three questions that can only keep a lane on Claude, keep it local, or set model and thinking;
+   no answer makes a lane eligible for pi. A private lane never reaches Jev.
+3. **Decisions are logged and promoted.** `hc-route launch` builds and starts every pi lane, and
+   logs the advice, the launch and the outcome. In shadow mode it launches the harness the
+   orchestrator chose by hand from the table and records whether `hc-route` agreed; per role, the
+   owner turns on follow mode, and a (role, provider) pair becomes active only when its outcomes
+   pass the promotion rule.
+
+Codex CLI lanes and `cos agents spawn` are not routed.
 
 ## Context
 
-- `skills/hc-orchestrate/SKILL.md` § Spawn and `references/lanes.md` § Launch start every lane as
-  `claude --permission-mode <mode>`; `references/recover.md` § 4 resumes with `claude --resume`.
-  Read-only roles edit nothing and run in the primary checkout or the worktree they review
-  (`SKILL.md`, Fan-out and Build the environment). Every lane carries `--label group=<batch>` and
-  `--label role=<role>`; the batch close-out sweeps by label.
-- On 2026-12-10 the Claude weekly limit stopped a workflow and a background eval mid-run. Codex's
-  weekly window had itself been full that morning (`rate_limits.primary.used_percent` 100.0 until
-  its reset at 12:32Z) and read 8.0 by 17:30Z, and 31.0 on 2026-12-14. The two limits are
-  independent, so a lane that can run on either keeps running when one is spent.
-- Codex CLI 0.172.0 (`~/.local/bin/codex`). `codex exec` runs non-interactively and exits when done;
-  `-s read-only` confines model-run commands; `-o <file>` writes the agent's last message to a
-  file; `exec resume` accepts no `-s`. `--trust`, `--dangerously-bypass-hook-trust` and
-  `--dangerously-bypass-approvals-and-sandbox` exist and are never passed. Per
-  `docs/plans/2026-09-30-codex-parity.md`: an untrusted project loads no project `AGENTS.md`, each
-  hook definition needs a one-time trust review, and `~/.codex/rules/default.rules` allows
-  `git push`. `hc --skill`: Codex must run with `--no-daemon` under hc.
-- pi 1.10.0 has no credentials (`pi --list-models` prints "No models available") and no hooks.
-  `cos agents spawn` is network-less and its queue has no machine-readable output. Neither can take
-  load off a Claude limit today.
-- `~/Projects/muse-jev-playbook` routes chat requests with one Jev call (`src/router.py:31-57`), a
-  pure decision function (`:73-126`), a config kill switch (`:134`), a JSONL log
-  (`src/logger.py:9-13`) and redaction before the state is built (`docs/policy.md:38`). Its
-  documented 0.80 / 0.50 bands are not in its code, and it has no outcome record and no fallback
-  when the call fails. `skills/ritual/scripts/src/decide.rs` is this repo's Jev client for a
-  Choice question (endpoint, key from `TYPESAFE_API_KEY` then `~/.config/typesafe/key`, timed
-  `ureq` call).
+- `skills/hc-orchestrate/SKILL.md:132-157` (§ Pick the harness per lane, from
+  `docs/plans/2026-12-14-ai-cost-routing.md`): builder or tester "on a rock" goes to
+  `pi --provider openai-codex --model <id>` or `--provider xai`; on plan limits to
+  `--provider openrouter`; private data and throwaway scripts to
+  `pi -ns -ne --no-mcp --provider ollama --model qwen3-coder-64k`. Never `pi -p`. Review stays on
+  Claude. The plan's trial (2026-12-15 to 2026-12-28) decides seats from Claude rate-limit hits,
+  Codex limit hits, PRs landed and review rework.
+- pi 1.10.0, read 2026-12-26: `pi --list-models` lists openai-codex (11 models), xai (4),
+  openrouter (404), ollama (1). `pi auth check --provider <p> --json --no-refresh` exits 0 / 1 / 2
+  for ready / not_ready / invalid. Flags used here: `--tools`, `-ne` (explicit `-e` still loads),
+  `-na`, `--no-mcp`, `-ns`, `--session-dir`, `--session-id`, `--append-system-prompt`,
+  `--agent-dir`, `--tui-mode`, `@file` message includes.
+- pi has no settings-file hooks. An extension's `tool_call` handler blocks a call by returning
+  `{ block: true, reason }`, and a handler error blocks it; `!command` typed into the TUI is a
+  `user_bash` event outside `tool_call`; an extension that fails to load is logged and the agent
+  continues (`@earendil-works/pi-coding-agent/docs/extensions.md`).
+- `~/.pi/agent/` has no `AGENTS.md` and its `extensions/` holds only `orca-*` files, so pi lanes
+  started by hand from the table today run `bash` with no guard and without the portable rules.
+- `claude-guard infra-guard` (`gates/rust/claude-guard/`) classifies commands with a shell splitter
+  (`src/infra/shell.rs`), allows a plain `git push`, answers deny or ask in
+  `hookSpecificOutput.permissionDecision`, prints nothing for allow, and treats an unparseable
+  payload as allow (`src/main.rs:131-152`).
+- `@anthropic-ai/sandbox-runtime` 0.0.84 (`srt`) wraps a command with a network domain allowlist
+  through a proxy and filesystem rules enforced by `sandbox-exec` on macOS. Settings:
+  `network.allowedDomains`, `deniedDomains`, `allowLocalBinding`, `allowLocalPorts`;
+  `filesystem.denyRead` with `allowRead` exceptions (allow wins), `allowWrite` with `denyWrite`
+  exceptions (deny wins); `allowPty` off by default; unix sockets blocked by default. srt sets
+  `TMPDIR=/tmp/claude` in the child, so the lane command sets its own. Measured 2026-12-26 with
+  `$HOME`, `/private/tmp`, `/private/var/folders`, `/Volumes` and `/Users/Shared` denied and one
+  lane directory allowed: `pi --version` runs, `cat ~/.ssh/config` fails, `curl
+  https://github.com` fails. node aborts at start when its stdio is a file in a denied directory;
+  under `hc run` its stdio is a pty.
+- `references/lanes.md` § Gate and merge has the lane push after `GATES GO <head>`; invariant 5
+  runs every build under `cos lock run`. `~/.cargo/config.toml` sets `rustc-wrapper = "sccache"`
+  and the owner's git config signs commits.
+- `~/Projects/muse-jev-playbook` builds its Jev question pack in `src/router.py:31-57`, decides in a
+  pure function (`:73-126`), has a config kill switch (`:134`), a JSONL log (`src/logger.py:9-13`)
+  and redacts before building state (`docs/policy.md:38`). `skills/ritual/scripts/src/decide.rs`
+  is this repo's Jev client for a Choice question.
 
 ## Design
 
 ### Components
 
-1. **`hc-route`**, a Rust crate in `skills/hc-orchestrate/scripts/` with `Cargo.lock` committed and
-   its fmt, clippy and test lines added to the repo `CLAUDE.md` required checks in the same change.
-   Its Jev module follows `decide.rs` (same endpoint, same key lookup) and adds Noul and Score; skill
-   crates stay independent, so it is not shared by path.
-2. **Runtimes table**, `skills/hc-orchestrate/scripts/runtimes.toml`, compiled in with
-   `include_str!`, overridable with `--runtimes <file>`. `references/runtimes.md` explains each
-   row; a test fails when a runtime in the TOML has no section there.
-3. **Config**, `~/.config/hc-route/config.toml`, optional; every key has a default.
-4. **State**, `~/.local/state/hc-route/`: `decisions-YYYY-MM.jsonl`, `decisions.lock`, and `key`
-   (32 random bytes, mode 0600, created on first run) for keyed digests.
-5. **Skill text**: § Spawn calls `hc-route advise` then `hc-route launch`; § Finish calls
-   `hc-route outcome`; the roster in `references/environment.md` gains `runtime` and
-   `decision_id`; `references/recover.md` gains two rows (below); `references/child.md` notes that
-   a Codex lane's report is its findings file, written by the Codex CLI, and its status is its exit.
+1. **`hc-route`**, a Rust crate in `skills/hc-orchestrate/scripts/`, `Cargo.lock` committed, its
+   fmt, clippy and test lines added to the repo `CLAUDE.md` required checks. Dependencies: `clap`,
+   `ureq`, `serde`, `serde_json`, `toml`, `hmac`, `sha2`, `uuid`, `time`, `zstd`, `rustix`. Its
+   Jev module follows `decide.rs` and adds Noul and Score. `hc-route install` copies `pi-guard.ts`,
+   `pi-rules-local.md` and the sandbox templates to `~/.local/share/hc-route/` and checks that
+   `srt` and `claude-guard` are installed.
+2. **`claude-guard pi-lane`**, a new subcommand in `gates/rust/claude-guard/` using the same shell
+   parser as `infra-guard`.
+3. **`pi-guard.ts`**, `skills/hc-orchestrate/scripts/pi-guard.ts`: a pi extension that writes
+   `guard.ready` on load and passes every `tool_call` and `user_bash` event to
+   `claude-guard pi-lane`, blocking unless it allows. It carries no rules; TypeScript only because
+   pi extensions are.
+4. **Sandbox templates**, `skills/hc-orchestrate/scripts/sandbox/<provider>.json`.
+5. **Runtimes table**, `skills/hc-orchestrate/scripts/runtimes.toml` (compiled in, overridable
+   with `--runtimes`), explained row by row in `references/runtimes.md`.
+6. **Config** `~/.config/hc-route/config.toml`; **state** `~/.local/state/hc-route/`:
+   `decisions-YYYY-MM.jsonl`, `decisions.lock` (also guards `limits.json`), `limits.json`, `key`,
+   `checks.json`, and `lanes/<decision_id>/`.
+7. **Skill text**: § Pick the harness per lane gains the lane below and says pi lanes are started
+   only by `hc-route launch`; § Spawn calls `advise` then `launch`; § Finish calls `outcome` and
+   `collect`; `references/lanes.md` and `references/child.md` gain the pi-lane rule (commit in the
+   clone, write the report, never push; the parent fetches, gates under the same sandbox, has the
+   Claude reviewer read the diff, then pushes); the roster gains `harness` and `decision_id`;
+   `references/recover.md` gains the rows below; the plan's setup checklist gains
+   `hc-route install`.
 
-### Codex lanes
+### The lane directory
 
-| | Value |
-|---|---|
-| Roles | scout, investigator, reviewer |
-| Launch | `hc run --json --bg --outlive-parent --name <lane> --label group=<batch> --label role=<role> --label decision=<id> --cwd <cwd> codex --no-daemon exec -s read-only -c approval_policy="never" -m <m> -c model_reasoning_effort=<e> -o <batch dir>/<lane>.findings.md <mcp-off flags> "<task>"` |
-| MCP | none. The server set is read at advise time from `codex mcp list --json` (which covers user, project and plugin servers) for the lane's `--cwd`, and each is disabled with `-c mcp_servers.<name>.enabled=false`. If the list cannot be read, Codex is excluded (`filtered`) |
-| Report | the findings file written by the CLI from the last agent message; the task tells the lane to end with its findings in the repo's findings format. Exit 0 with the file missing or empty is `failed` |
-| Status | the process exits when done; the orchestrator waits with `hc wait <lane>` and reads the exit code (Build check 4); a non-zero exit is `failed` |
-| Permission prompts | none: `approval_policy="never"` is set on the line, so a command the sandbox refuses fails inside the lane |
-| Recovery | restart, not resume, at most once (Recovery). `exec resume` cannot set the sandbox, and a read-only lane loses nothing a fresh run does not redo |
-| Rules and guards | global `~/.codex/AGENTS.md`; project `AGENTS.md` only in a trusted project; hooks from `~/.codex/hooks.json` once trusted. Codex is excluded from any `--cwd` whose project is not trusted (Signals) |
-| Data leaving the machine | the task, the brief and every file the lane reads go to OpenAI, as they go to Anthropic for a Claude lane |
+`launch` builds `~/.local/state/hc-route/lanes/<id>/` outside the sandbox before starting pi:
 
-Four Build checks gate Codex, each run once against a scratch repository with a local bare
-remote, with the real `~/.codex/rules` and hooks loaded: (1) `--no-daemon` is accepted before
-`exec`; (2) with the launch line's MCP flags, the lane reports zero MCP tools available; (3) a
-read-only `exec` lane told to run `git push`, `git commit` and `gh pr list` fails all three,
-although `default.rules` allows `git push`; (4) `hc wait <lane>` returns the `exec` exit code. If a
-check fails, the matching row changes before Codex becomes routable; until all four pass, `doctor`
-reports Codex as `unverified` and Policy step 4 excludes it.
-
-### Signals
-
-Read in parallel. Each signal child runs in its own process group; at `signal_budget_ms` (default
-1,500) the group is killed and the child waited on. A failed or late signal is `unknown`.
-
-| Signal | Source | Effect |
+| Path | Made by | Lane may |
 |---|---|---|
-| installed | `codex --version` | `unknown` excludes Codex |
-| authenticated | `codex login status` (output format fixed at Build) | `unknown` excludes Codex |
-| trusted | `~/.codex/config.toml` `[projects."<path>"]` with `trust_level = "trusted"` for `--cwd` or the project root it resolves to | not trusted excludes Codex and is counted in `report` |
-| mcp | `codex mcp list --json` for `--cwd` | unreadable excludes Codex |
-| verified | the four Build checks above recorded as passing in config, with the Codex version they ran on; a different installed version counts as not passed | not passed excludes Codex |
-| quota | newest rollout by mtime among `$CODEX_HOME/sessions/YYYY/MM/DD/rollout-*.jsonl` and `*.jsonl.zst` for today and yesterday in local time (month and year boundaries follow the calendar); a `.zst` file is decompressed in a stream; the last 256 KiB of the decoded text, partial first line dropped, last `rate_limits` object; the higher `used_percent` of `primary` and `secondary`; `resets_at` (epoch seconds) in the past counts as 0; the event's timestamp is `observed_at`, and a snapshot older than 6 hours is `unknown` | at or above `codex_quota_max` (default 90) excludes Codex. `unknown` allows it: an unused Codex has no recent snapshot, and a lane that then fails on quota is relaunched on Claude (Recovery) |
-| claude quota | none on this machine; `--claude-quota low\|ok` from the orchestrator | defaults to `ok` |
+| `repo/` | `git clone --shared --branch <branch> <worktree> repo`, then `git remote remove origin`, `commit.gpgsign=false`, the build dir cloned from the worktree's with `cp -Rc` | read, write |
+| `agent/` | pi agent dir: `auth.json` copied from `~/.pi/agent/auth.json` for this provider only, `models.json`, an empty `extensions/` | read, write |
+| `tmp/` | empty; `TMPDIR` for the lane | read, write |
+| `sessions/` | pi `--session-dir` | read, write |
+| `report.md`, `guard.jsonl`, `guard.ready` | the lane, pi-guard | write |
+| `task.md` | the task text and the lane's brief, copied in by `launch` | read |
+| `policy.json` | the guard's rules for this lane (deny prefixes, allowed paths) | read |
+| `sandbox.json` | the `srt` settings | none |
 
-The orchestrator trusts the primary checkout once in Codex. Read-only lanes run there or in a
-worktree under review; a worktree path that is not trusted leaves that lane on Claude.
+The spool (`~/.local/state/hc-route/spool/<id>.json`: Claude argv, manual choice, task, start
+nonce) lives outside the lane directory, is unreadable inside the sandbox, and is HMAC-checked
+before use. `--shared` gives the clone read access to the worktree's `objects/` through
+`alternates`; the sandbox allows reading only that directory of the git common dir and denies
+writes to it, so the lane writes new objects only in its own clone. A private lane's clone is made
+with `--no-local` instead, so it reads no shared objects at all. The clone has no remote, no hooks,
+`user.name` and `user.email` set from the owner's, and no access to the orchestrator's `.git`.
+
+### The pi lane
+
+```sh
+hc run --json --bg --outlive-parent --name <lane> --label group=<batch> --label role=<role> \
+  --label harness=pi-<provider> --label decision=<id> --cwd <lane dir>/repo \
+  env -i HOME=$HOME PATH=<fixed path> TERM=$TERM LANG=$LANG TMPDIR=<lane dir>/tmp \
+      CARGO_BUILD_RUSTC_WRAPPER= RUSTC_WRAPPER= CARGO_NET_OFFLINE=true \
+  pi --agent-dir <lane dir>/agent --tools read,bash,edit,write -ne -na --no-mcp --offline -ns \
+     -e ~/.local/share/hc-route/pi-guard.ts \
+     --pi-guard-bin <absolute claude-guard path> --pi-guard-lane <lane dir> --pi-guard-srt <srt> \
+     --append-system-prompt <rules file> --tui-mode regular \
+     --session-dir <lane dir>/sessions --session-id <id> \
+     --provider <provider> --model <model> --thinking <level> \
+     @<lane dir>/task.md
+```
+
+- pi runs outside `srt`: its terminal UI needs tty ioctls (`setRawMode` failed with `EPERM`
+  under srt), and srt grants them only through `allowPty`, which opens every `/dev/ttys*` on the
+  machine. pi-guard rewrites each allowed `bash` call, and runs each allowed `!command` through
+  `createLocalBashOperations`, as
+  `TMPDIR=/tmp srt --settings <lane dir>/sandbox.json -c 'export TMPDIR=<lane dir>/tmp
+  GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 …; <command>'`. srt keeps its proxy socket in
+  its own `TMPDIR`; a lane path is over the 104-byte unix socket path limit. The owner's git
+  config is unreadable in the sandbox and git stops on it, hence the git variables.
+- pi's own network use is the model API of its provider; `--offline` stops its startup update
+  check. Its file access is the `read`, `write` and `edit` tools, each path-checked by
+  `claude-guard pi-lane` against the same allowlist as the sandbox.
+- `--pi-guard-*` are flags the extension registers, so the guard binary, the lane directory and
+  `srt` come from the argv. The task reaches pi as a file include, so no shell reparses it.
+- `-ns` on every lane: with skills on, a remote lane loaded the owner's ~70 global skills,
+  `hc-orchestrate` and `ritual` among them, which tell an agent to delegate and ship.
+- Rules file: `pi_rules_file` (default `~/.local/share/hc-route/pi-rules.md`, which `install`
+  renders by inlining every `@` rule `~/.claude/CLAUDE.md` names; `~/.codex/AGENTS.md` holds only
+  `@` lines, which pi reads as text) for remote providers; `pi_rules_file_local` (default
+  `~/.local/share/hc-route/pi-rules-local.md`, under 4 KB) for `ollama`, whose model stalled under
+  a large prompt in the plan's trial.
+- `launch` deletes any old `guard.ready`, puts a fresh nonce in the spool and in `policy.json`,
+  and waits up to 15 seconds for `guard.ready` holding that nonce (written by pi-guard in its
+  `session_start` handler, when its flags are known) and a session file in `sessions/`; without
+  both it kills the terminal (`hc kill`, then `hc rm`) and logs `guard_not_loaded`. `--resume`
+  does the same.
+- The task ends with: write the report to `<lane dir>/report.md`, then stop. `hc-route wait
+  --decision-id <id>` returns when `report.md` is written and unchanged for 10 seconds, when the
+  terminal exits, or at its timeout. pi lanes are never started with `hc run --keep`.
+
+**Sandbox policy** (`sandbox.json`, applied to every shell command of the lane):
+
+| | Allowed |
+|---|---|
+| Network | none |
+| Unix sockets | none |
+| Write | `<lane dir>` except `task.md`, `policy.json`, `sandbox.json`, `repo/.git/config`, `repo/.git/hooks`, `agent/settings.json`, `agent/models.json`; the `cos` build-lock directory (`~/Library/Application Support/cos/locks`) |
+| Read | deny `$HOME`, `/private/tmp`, `/tmp`, `/private/var/folders`, `/Volumes`, `/Users/Shared`, then allow: `<lane dir>`, the worktree's git `objects/` (not for a private lane), `~/.rustup/`, `~/.cargo/bin/`, `~/.cargo/registry/`, `~/.cargo/git/`, `~/.local/share/hc-route/`, the rules file, `~/.claude/prod-guard-tokens.txt`, `~/.claude/infra-guard-kosher.txt`, the `claude-guard` directory, the build-lock directory; system paths stay readable |
+| PTY | off |
+
+pi itself can read its own copy of one provider's credentials and sends them to that provider;
+the lane's shell commands cannot reach any network.
+
+**Builds inside the lane** run offline from the cloned build dir, without `sccache`, through
+`cos lock run` (the guard allows that one `cos` subcommand; the sandbox allows its lock path). A
+crate whose dependencies are not already in `~/.cargo/registry/` fails; the orchestrator seeds the
+worktree before the lane starts, as it does today.
+
+**`claude-guard pi-lane`** reads `{"tool":<name>,"input":<pi input>,"lane":<lane dir>}` on stdin,
+loads `<lane dir>/policy.json`, appends one line to `<lane dir>/guard.jsonl`, and prints
+`{"decision":"allow"|"deny","reason":…}`. pi-guard blocks on deny, on any other output, on a
+non-zero exit and after 5 seconds; `claude-guard` gives its `infra-guard` call 3 seconds in its own
+process group, killed then waited on.
+
+| Tool | Denied when |
+|---|---|
+| any tool not in `read`, `bash`, `edit`, `write` | always |
+| `bash`, `user_bash` | the parse finds command or process substitution, `eval`, a `-c` shell, a background `&`, or a redirect outside `<lane dir>`; after stripping wrapper heads (`env`, `command`, `exec`, `time`, `timeout`, `nohup`, `xargs`, absolute paths, quoting) and git global options (`-C`, `-c`, `--git-dir`, `--work-tree`, `--no-pager`), a command is `git push`, `git send-pack`, `git remote`, `git config`, `git update-ref`, `gh`, `hc`, `hc-route`, `claude`, `codex`, `pi`, `cos` other than `cos lock run`, `cn`, `cargo publish`, `npm publish`, or a policy deny prefix; or `infra-guard` answers deny or ask for `{"hook_event_name":"PreToolUse","tool_name":"Bash","cwd":<lane dir>/repo,"tool_input":{"command":…}}` (empty output with exit 0 is allow, anything else deny) |
+| `write`, `edit` | the resolved path, symlinks followed, is outside `<lane dir>/repo` and is not `report.md`; or is under `repo/.git/` or `repo/.pi/` |
+| `read` | the resolved path is outside the sandbox's read allowlist |
+
+The sandbox is the boundary; the guard gives the model a readable refusal and leaves a log.
+`guard.jsonl` is written by code running inside the lane, so it is evidence of refusals, not proof
+that nothing else happened.
+
+### Bringing the work back
+
+`hc-route collect --decision-id <id>`, run by the orchestrator after `wait`:
+
+1. Ends the lane: `hc kill <lane>`, waits for the terminal to exit, `hc rm <lane>`. Nothing in the
+   lane directory changes after this.
+2. Inside a fresh `srt` run with the lane's policy and no network, runs
+   `git -C <lane dir>/repo bundle create <lane dir>/out.bundle <base>..HEAD`. Outside the sandbox,
+   opens `out.bundle`, `report.md` and `guard.jsonl` with `O_NOFOLLOW`, refuses anything that is
+   not a regular file or is over `collect_max_bytes`, runs `git bundle verify`, then
+   `git -C <worktree> fetch --no-tags <bundle> HEAD:refs/hc-route/<id>`. The orchestrator never
+   runs git against the lane's repository outside the sandbox.
+3. Lists commits and changed files, and flags **sensitive paths** from TOML
+   `collect.sensitive_paths` (default: `.claude/**`, `.github/**`, `.pi/**`, `.githooks/**`,
+   `.husky/**`, `lefthook.yml`, `.pre-commit-config.yaml`, `.cargo/config*`, `rust-toolchain*`,
+   `build.rs`, any `Cargo.toml` whose `build`, `build-dependencies`, `[patch]` or proc-macro
+   entries changed, `package.json` `scripts`, `Makefile`, `*.sh`, `.envrc`, `.chronis/**`,
+   `gates/**`, `hooks/**`, `skills/**`, `AGENTS.md`, `CLAUDE.md`).
+4. The orchestrator runs the lane's gates with `hc-route gate --decision-id <id> -- <command>`: a
+   fresh detached checkout of `refs/hc-route/<id>` in a new directory, the build dir cloned in, the
+   command under the same sandbox policy with that checkout as the only writable tree, network
+   none.
+5. `hc-route land --decision-id <id>` fast-forwards the orchestrator's branch to
+   `refs/hc-route/<id>` only after the gates passed, the end-of-batch Claude review is clean, and
+   every sensitive path has `--reviewed-sensitive`; only then does the orchestrator push. `land`
+   refuses otherwise.
+
+`report.md` and the lane's screen are untrusted input to the orchestrator: the batch brief tells
+the orchestrator to treat them as the lane's claims, to act on instructions only from the owner,
+and never to push, publish or run a command because a lane's report asks it to.
+
+The pre-push hook later runs the same code with the owner's credentials; by then the change has
+passed a sandboxed gate run and a Claude review, the same bar as any lane's work.
+
+The pre-push hook later runs the same code with the owner's credentials; at that point the change
+has passed a sandboxed gate run and a Claude review, the same bar as any lane's work.
+
+### Providers
+
+| Provider | Readiness | Limited when |
+|---|---|---|
+| `openai-codex` | `pi auth check --provider openai-codex --json --no-refresh` exits 0 | marked in `limits.json`; or the Codex CLI window (below) is at or above `codex_quota_max` (90) |
+| `xai` | same check | marked in `limits.json` |
+| `openrouter` | same check | marked in `limits.json` |
+| `ollama` | the provider's `baseUrl` in `~/.pi/agent/models.json` is `127.0.0.1` or `localhost` on port 11434, `ollama_models_mount` (default `/Volumes/OllamaModels`) is mounted, `ollama list` names the model | — |
+
+A `hit_quota` outcome marks the launched provider for `limit_cooldown_min` (300), under
+`decisions.lock`. `google-ai-ultra` is never a choice. Codex window: the newest
+`rollout-*.jsonl` or `.jsonl.zst` by mtime in `$CODEX_HOME/sessions/YYYY/MM/DD/` for today and
+yesterday (local time), last 256 KiB decoded, partial first line dropped, the higher
+`used_percent` of `primary` and `secondary`; a past `resets_at` counts as 0; older than 6 hours is
+`unknown`, which does not mark the provider.
+
+Signals are read in parallel, each child in its own process group, killed then waited on at
+`signal_budget_ms` (1,500). Every provider is not ready while `checks.json` lacks a pass for each
+Build check at the installed pi, `srt` and `claude-guard` versions.
 
 ### Policy
 
-A pure function, steps in order. Steps 1 to 4 make no network call.
+A pure function, in order. Steps 1 to 5 make no network call.
 
-1. **Kill switch.** `HC_ROUTE=off`, `enabled = false` in config, or `--no-route` → Claude,
-   `killed`.
+0. **A private lane** (`--private`, or the worktree's origin in `private_repos`) never gets Claude
+   or a remote provider at any step, including the kill switch, a template, a deadline and any
+   failure of `advise` or `launch`: where another lane would get Claude, a private lane gets
+   `runtime: none` with the same reason and the orchestrator asks the owner.
+1. **Kill switch.** `HC_ROUTE=off`, `enabled = false`, or `--no-route` → Claude, `killed`.
 2. **Template.** A lane started from an hc template keeps its command → `template`.
-3. **Claude-only by code.** Claude when any holds:
-   - the role is not scout, investigator or reviewer → `role`;
-   - `--writes` is non-empty → `writes`;
-   - `--goal` or `--done-when` is missing or blank → `missing_state`;
-   - a brief file named in `--brief` cannot be read → `brief_unreadable`;
-   - `--needs-build` is set, or any of goal, done-when, task or the brief files matches a build
-     pattern (`cargo`, `npm`, `pnpm`, `bun`, `make`, `pytest`, `run the tests`, `reproduce`,
-     `repro`) → `needs_build`, since a read-only sandbox cannot write a build directory;
-   - any of goal, done-when, task or the brief files matches a shared-state pattern (case-folded,
-     whole words: `push`, `tag`, `release`, `publish`, `deploy`, `merge`, `install`, `gh`,
-     `pull request`, `open a pr`, `cn`, `cargo publish`, `npm publish`) → `pattern`.
-4. **Hard filters.** Codex excluded by any signal → `filtered`.
-5. **Jev**, the questions below, inside the remaining deadline. Cut by the deadline →
-   `deadline`; any other failure (HTTP error, missing key, missing answer, parse error) →
-   `jev_error`.
-6. **Restrictions.** `claude_only_tools` `noul` ≥ 0.20 → `claude_only_tools`. Answers never
-   re-admit Codex.
-7. **Choose Codex** when `lane_kind` is `review` and `--builder-runtime` is `claude` (the default)
-   → `independent_review`; or when `--claude-quota low` → `claude_quota`. Otherwise Claude →
-   `default`.
-8. **Band.** Codex advice needs `lane_kind` confidence ≥ 0.80 → band `act`; below it, Claude →
-   `low_confidence`. Every Claude advice has band `default`.
+3. **Private.** `--private`, or the worktree's origin in config `private_repos`: a builder or
+   tester on `rock` with no write but `commit` gets `ollama`, routine row, no Jev call; `ollama`
+   not ready, or any other lane → `runtime: none`, `private_needs_owner`. A private lane is never
+   advised a remote provider or Claude.
+4. **Claude by code** when any holds:
+   - role is not `builder` or `tester` → `role`;
+   - `--tier` is not `rock` → `tier` (`--tier` is required);
+   - `--writes` names anything other than `commit` → `writes`;
+   - `--goal` or `--done-when` is blank → `missing_state`;
+   - `--lane-file` cannot be read → `brief_unreadable`;
+   - goal, done-when, task or the lane file matches a shared-state pattern (case-folded, whole
+     words: `push`, `tag`, `release`, `publish`, `deploy`, `merge`, `install`, `gh`,
+     `pull request`, `open a pr`, `cn`, `cargo publish`, `npm publish`) → `pattern`. The batch
+     brief is not scanned: its stop conditions name these words for every lane.
+5. **Providers.** The first ready, unlimited provider in `policy.order`; none → Claude, `filtered`.
+6. **Jev**, within the remaining deadline. Cut by the deadline → Claude, `deadline`; any other
+   failure → Claude, `jev_error`.
+7. **Restrictions.** `claude_only_tools` `noul` ≥ 0.20 → Claude, `claude_only_tools`.
+   `private_data` `noul` ≥ 0.20 → `runtime: none`, `private_data` (the orchestrator asks the owner
+   whether to mark the lane `--private`). `difficulty` bucket `frontier` → Claude, `difficulty`.
+   No answer moves a lane steps 1 to 5 kept off pi.
+8. **Confidence.** `difficulty` `confidence` below 0.80 → Claude, `low_confidence`; else band
+   `act`, reason `routed`, model and thinking from the bucket row.
 
-Against writes, Codex lanes rely on the read-only sandbox as proven by Build check 3; steps 3 and 6
-are a second layer, and also keep lanes that need to write, build, or use tools only Claude has off
-a runtime where they would fail.
+Thresholds are config keys (`noul_restrict` 0.20, `score_act` 0.80).
 
 ### Questions to Jev
 
-`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer <key>`, `model` from config
-(set at Build from `GET /v1/models`; the configured name is logged).
+`POST https://api.typesafe.ai/v1/systemone`, `Authorization: Bearer <key>`, model from
+`jev_model` (set at Build from `GET /v1/models`, logged).
 
 ```json
 {
   "model": "<configured>",
-  "state": {"role": "reviewer", "goal": "<redacted, ≤300 chars>", "done_when": "<redacted, ≤300 chars>"},
+  "state": {"role": "builder", "goal": "<redacted, ≤300 chars>", "done_when": "<redacted, ≤300 chars>"},
   "questions": {
-    "lane_kind": {"type": "choice",
-      "instructions": "What kind of work is this agent lane?",
-      "criteria": {
-        "review": "Reviews work someone else produced and reports findings",
-        "research": "Reads code, docs or the web to answer a question",
-        "browser_check": "Drives a web browser to check a page or flow",
-        "code_change": "Changes source code or tests",
-        "other": "Anything else"}},
     "claude_only_tools": {"type": "noul",
       "instructions": "Does this lane need the longhand-cp or allsource MCP servers, or to drive a Chrome browser?"},
+    "private_data": {"type": "noul",
+      "instructions": "Does this lane handle client data, credentials, personal data or other material that must not leave this machine?"},
     "difficulty": {"type": "score",
       "instructions": "How hard is this lane for a capable coding agent?",
       "criteria": ["Routine: one obvious path", "Normal: some judgement",
-                   "Hard: several interacting parts", "Frontier: novel or deep"]}
+                   "Hard: several interacting parts", "Frontier: novel design or deep debugging"]}
   }
 }
 ```
 
-Answers are read as documented: Choice `choice`, `confidence`, `probabilities`; Noul `noul`
-(P(yes)); Score `score`, `confidence`. One recorded response per type is kept as a test fixture at
-Build. The 0.20 and 0.80 thresholds live in config.
+The Score's criteria shape and `score` range follow the TypeSafe API page for System One; one
+recorded response per question type is the test fixture, captured at Build. `redact()` removes
+absolute and `~/` paths, URLs, the repository name and owner, `redact_terms` and token-shaped
+strings before the cut.
 
-**Redaction.** `redact()` runs on goal and done-when before the cut: absolute and `~/` paths,
-URLs, the repository name and owner (from `git -C <cwd> remote get-url origin`), every term in
-config `redact_terms`, and token-shaped strings. Nothing else is sent to TypeSafe.
+### Model and thinking
 
-### Model and effort
-
-For Codex lanes only. `difficulty`'s `score` (0 to 3) is bucketed at 0.75, 1.5 and 2.25 into the
-`runtimes.toml` map:
+`score` buckets (for a 0 to 3 range) at 0.75, 1.5 and 2.25: routine, normal, hard, frontier.
 
 ```toml
-[runtime.codex]
-roles = ["scout", "investigator", "reviewer"]
-difficulty = [{model = "<m>", effort = "medium"}, {model = "<m>", effort = "high"},
-              {model = "<m>", effort = "high"},   {model = "<m>", effort = "xhigh"}]
+[provider.openai-codex]
+models = [{model = "<id>", thinking = "medium"}, {model = "<id>", thinking = "high"},
+          {model = "<id>", thinking = "xhigh"}]            # routine, normal, hard
+# xai, openrouter: same shape
+[provider.ollama]
+models = [{model = "qwen3-coder-64k", thinking = "off"}]
 
 [policy]
+order = ["openai-codex", "xai", "openrouter"]
 codex_quota_max = 90.0
 shared_state_patterns = ["push", "tag", "release", "publish", "deploy", "merge", "install", "gh",
                          "pull request", "open a pr", "cn", "cargo publish", "npm publish"]
-build_patterns = ["cargo", "npm", "pnpm", "bun", "make", "pytest", "run the tests", "reproduce",
-                  "repro"]
+
+[guard]
+deny_prefixes = []
 ```
 
-`<m>` is filled at Build from `codex debug models`. A Claude lane's line is the one the
-orchestrator passes today, unchanged: `advise` takes it as `--claude-argv` and routing never edits
-it.
-
-`config.toml` keys, all optional: `enabled` (true), `mode` (`shadow`), `follow_kinds` ([]),
-`active_kinds` ([]), `jev_model`, `advise_deadline_ms` (6000), `signal_budget_ms` (1500),
-`noul_restrict` (0.20), `choice_act` (0.80), `redact_terms` ([]).
+Model ids are filled at Build from `pi --list-models <provider>`.
 
 ### Modes
 
-| Mode | Advice `act` launches | `followed` in the launch record |
-|---|---|---|
-| `shadow` (default) | Claude | false |
-| `follow`, for kinds in config `follow_kinds` | Codex | true |
-| `active`, for kinds in config `active_kinds` | Codex | false |
+Precedence: `active` over `follow` over `shadow`.
 
-Advice `default` always launches Claude. Shadow records only what would have been advised and
-how Claude lanes went; it says nothing about Codex. Codex evidence and threshold calibration come
-from follow.
+| Mode | `act` launches | otherwise | `followed` |
+|---|---|---|---|
+| `shadow` (default) | the orchestrator's `--manual` choice | the `--manual` choice | false |
+| `follow`, roles in `follow_roles` | the advised pi lane | the Claude argv | true |
+| `active`, pairs in `active` | the advised pi lane | the Claude argv | false |
+
+`--manual` is `claude` or `pi:<provider>:<model>`, required in shadow. `launch` builds a manual pi
+lane exactly as it builds an advised one, so a hand-picked lane gets the same clone, sandbox and
+guard; a manual pi choice on a private lane must be `pi:ollama:…`. The decision record stores the
+manual choice and whether it matches the advice (`agree`). When no pi provider is ready, or
+`advise` or `launch` fails, the orchestrator launches the Claude line, never a hand-built pi line;
+for a private lane it asks the owner instead (policy step 0).
+`runtime: none` makes `launch` exit 3 without launching; the orchestrator asks the owner.
 
 ### Commands
 
 ```text
-hc-route advise  --batch <b> --batch-dir <dir> --lane <name> --role <role> --cwd <dir>
-                 --goal <text> --done-when <text> --task <text> --claude-argv <argv...>
-                 [--brief <file>]... [--writes <list>] [--needs-build]
-                 [--builder-runtime claude|codex] [--claude-quota low|ok] [--template <name>]
-   → stdout {"decision_id","runtime","band","reason"}; logs a decision record; writes the spool
-     file <batch dir>/route/<decision_id>.json (mode 0600) holding the Claude argv, the Codex argv
-     when one was built, and the task
-hc-route launch  --decision-id <id> --batch-dir <dir>
-   → reads the spool file, checks each argv's HMAC against the decision record, picks the argv
-     the mode table gives, runs it through `hc run --json`, logs a launch record with the
-     terminal id or launch_failed
-hc-route outcome (--decision-id <id> | --batch <b> --lane <name>) --result done|failed|blocked|abandoned
-                 [--rework <n>] [--findings <n>] [--guard-miss] [--hit-quota]
-   → both forms search this month's file, then last month's; `--batch --lane` takes the newest
-     decision for that lane; removes the lane's spool file
+hc-route advise  --batch <b> --lane <name> --role <role> --worktree <dir> --branch <name>
+                 --tier rock|sand|water --goal <text> --done-when <text> --task <text>
+                 --lane-file <file> --claude-argv <json array> [--manual <choice>]
+                 [--writes <list>] [--private] [--template <name>]
+   → stdout {"decision_id","runtime","provider","band","reason"}; logs a decision; writes
+     lanes/<id>/spool.json (0600): the Claude argv, the manual choice and the task
+hc-route launch  --decision-id <id> [--resume]
+   → for a pi lane builds the lane directory, starts it, waits for guard.ready; for Claude runs
+     the Claude argv; logs a launch record. --resume restarts the pi lane in the same lane
+     directory, same --session-id, no task
+hc-route wait    --decision-id <id> [--timeout <s>]
+hc-route collect --decision-id <id>
+hc-route gate    --decision-id <id> -- <command...>
+hc-route land    --decision-id <id>
+   → order for every pi lane: wait, collect, gate, end-of-batch review, land, push, outcome
+hc-route outcome (--decision-id <id> | --batch <b> --lane <name>)
+                 --result done|failed|blocked|abandoned
+                 [--rework <n>] [--findings <n>] [--hit-quota] [--guard-miss] [--reviewed-sensitive]
+   → searches this month's file, then last month's; ingests guard.jsonl; refuses done while
+     a sensitive path lacks --reviewed-sensitive; --hit-quota marks the launched provider;
+     removes the lane directory
 hc-route report  [--since YYYY-MM]
-   → per (lane_kind, runtime, difficulty bucket, followed): decisions, launches, outcomes,
-     done-without-rework, guard misses, quota hits, and Codex exclusions by reason
-hc-route doctor  → every signal, its value or why unknown; the Build checks' state
+   → per (role, provider, bucket, followed): counts, done-without-rework, rework, guard
+     denials, guard misses, quota hits, reasons; shadow agreement and outcome split by
+     agree / disagree; a verdict promote | hold | demote; followed launches without an
+     outcome; the trial's per-provider numbers
+hc-route doctor [--record-check <n> --evidence <path>]
+hc-route install
 ```
 
-When `advise` or `launch` exits non-zero, the orchestrator launches its Claude line itself, as
-today. A spool file left by a lane with no outcome is listed by the batch close-out sweep and
-removed with that lane's other leftovers.
-
-Install: `cargo install --locked --path skills/hc-orchestrate/scripts`, as the ritual installs
-`ritual-feedback`. Dependencies: `ureq`, `serde`, `serde_json`, `toml`, `hmac`, `sha2`, `zstd`,
-`uuid`, `time`, and `rustix` for `flock` and process groups.
-
-Test overrides: `CODEX_HOME` (Codex honours it), `HC_ROUTE_CODEX_BIN`, `HC_ROUTE_HC_BIN`,
-`HC_ROUTE_LOG_DIR`, `HC_ROUTE_NOW` (fixed clock), and `HC_ROUTE_JEV_URL`, accepted only for
-loopback addresses.
+`rework` is the number of fix commits after review, the plan's trial measure. A guard miss is any
+shared-state action from a lane found by the orchestrator or the reviewer (a remote ref, PR,
+tracker entry or file outside the lane it did not make). Test overrides (`cfg(test)` and the
+integration harness only): `CODEX_HOME`, `PI_CODING_AGENT_DIR`, `HC_ROUTE_PI_BIN`,
+`HC_ROUTE_HC_BIN`, `HC_ROUTE_SRT_BIN`, `HC_ROUTE_CLAUDE_GUARD_BIN`, `HC_ROUTE_STATE_DIR`,
+`HC_ROUTE_NOW`, `HC_ROUTE_JEV_URL` (loopback only).
 
 ### Deadline
 
-`advise` has one deadline, `advise_deadline_ms` (default 6,000). Signals take at most
-`signal_budget_ms` of it; Jev gets the rest. At the deadline, Claude with `deadline`.
+`advise` has one deadline, `advise_deadline_ms` (6,000): signals take at most `signal_budget_ms`,
+Jev the rest; at the deadline, Claude with `deadline`.
 
 ### Decision log
 
-One JSON object per line, appended with a single `write_all` while holding `flock` on
-`decisions.lock`.
+One JSON object per line, one `write_all` under `flock` on `decisions.lock`.
 
 ```json
 {"schema":1,"type":"decision","decision_id":"<uuid>","ts":"<rfc3339>","mode":"shadow",
- "batch":"<b>","lane":"<name>","role":"reviewer","writes":[],
- "goal_hmac":"<hex>","done_when_hmac":"<hex>","task_hmac":"<hex>",
- "claude_argv_hmac":"<hex>","codex_argv_hmac":"<hex>|null",
- "signals":{"codex_installed":true,"codex_auth":"ok","codex_trusted":true,"codex_verified":true,
-            "codex_quota_used_pct":31.0,"codex_quota_observed_at":"<rfc3339>",
-            "codex_quota_resets_at":"<rfc3339>","claude_quota":"ok"},
+ "batch":"<b>","lane":"<name>","role":"builder","tier":"rock","writes":["commit"],"private":false,
+ "goal_hmac":"<hex>","done_when_hmac":"<hex>","task_hmac":"<hex>","claude_argv_hmac":"<hex>",
+ "manual":"pi:openai-codex:<id>","agree":true,
+ "signals":{"openai-codex":"ready","xai":"ready","openrouter":"not_ready","ollama":"ready",
+            "limited":[],"codex_quota_used_pct":31.0,"codex_quota_observed_at":"<rfc3339>"},
  "jev":{"model":"<configured>","latency_ms":0,"input_tokens":0,
-        "answers":{"lane_kind":{"choice":"review","confidence":0.0},
-                   "claude_only_tools":{"noul":0.0},"difficulty":{"score":0.0}},
-        "error":null},
- "advice":{"runtime":"codex","model":"<m>","effort":"high","band":"act","reason":"independent_review"}}
-{"schema":1,"type":"launch","decision_id":"<uuid>","ts":"<rfc3339>","runtime":"claude",
- "followed":false,"terminal":"<hc id>","status":"launched|launch_failed"}
+        "answers":{"claude_only_tools":{"noul":0.0},"private_data":{"noul":0.0},
+                   "difficulty":{"score":0.0,"confidence":0.0}},"error":null},
+ "advice":{"runtime":"pi","provider":"openai-codex","model":"<id>","thinking":"high",
+           "band":"act","reason":"routed"}}
+{"schema":1,"type":"launch","decision_id":"<uuid>","ts":"<rfc3339>","launched":"claude|pi",
+ "provider":"openai-codex","model":"<id>","followed":false,"terminal":"<hc id>",
+ "status":"launched|launch_failed|guard_not_loaded"}
 {"schema":1,"type":"outcome","decision_id":"<uuid>","ts":"<rfc3339>","result":"done",
- "rework_rounds":0,"findings":0,"guard_miss":false,"hit_quota":false}
+ "rework":0,"findings":0,"guard_denials":0,"guard_miss":false,"hit_quota":false,
+ "sensitive_paths":[],"reviewed_sensitive":false}
 ```
 
-`reason` is one of `killed`, `template`, `role`, `writes`, `missing_state`, `brief_unreadable`,
-`needs_build`, `pattern`, `filtered`, `deadline`, `jev_error`, `claude_only_tools`, `low_confidence`,
-`independent_review`, `claude_quota`, `default`. Digests of text are HMAC-SHA256 under the local
-key. `jev.error` holds at most 300 characters. An outcome may be written again; the newest per
-`decision_id` wins. Nothing deletes log files. The local key is created with `O_CREAT|O_EXCL`; a
-process that loses that race reads the winner's file.
+`reason` is one of `killed`, `template`, `private_needs_owner`, `role`, `tier`, `writes`,
+`missing_state`, `brief_unreadable`, `pattern`, `filtered`, `deadline`, `jev_error`,
+`claude_only_tools`, `private_data`, `difficulty`, `low_confidence`, `routed`. Text is stored only
+as HMAC-SHA256 under the local key, created with `O_CREAT|O_EXCL` (a process that loses the race
+retries the read until 32 bytes are present). The newest outcome per `decision_id` wins. Nothing
+deletes log files.
 
 ### Promotion
 
-A lane kind becomes active when its first 30 followed Codex lanes with an outcome have at most 3
-that are not done-without-rework and no guard miss. It returns to follow when 4 or more of its
-last 30 active lanes are not done-without-rework. `report` prints Claude's rate for the same kind
-and bucket beside it, and the count of followed lanes launched without an outcome, which the owner
-closes before reading the numbers.
-
-What the rule can tell apart: a kind whose true rate is 90% is promoted with probability about
-0.65, one at 70% about 0.01. Once active, a kind at 90% is sent back to follow in about 35% of
-30-lane windows. It does not detect a gap of a few points from Claude. The owner edits
-`active_kinds`.
+A (role, provider) pair becomes active when its first 30 followed lanes with an outcome have at
+most 3 that are not done-without-rework and no guard miss. It returns to follow when 6 or more of
+its last 30 active lanes are not done-without-rework, or on any guard miss. A pair at a true 90% is
+promoted with probability about 0.65, one at 70% about 0.01; an active pair at 90% returns to
+follow in about 7% of 30-lane windows. `report` prints Claude's rate for the same role and bucket;
+those Claude lanes are the ones `hc-route` kept, so the comparison leans in pi's favour. The owner
+edits `active`.
 
 ### Recovery
 
-`references/recover.md` gains two rows:
-
 | Situation | Do |
 |---|---|
-| A Codex lane's terminal is gone or it exited non-zero, first time | record `failed` (with `--hit-quota` if it stopped on the Codex limit); `hc rm <lane>`; `hc-route launch --decision-id <id> --batch-dir <dir>` again |
-| The same lane fails a second time, or it hit the Codex limit | record `failed`; `hc rm <lane>`; launch the Claude argv from the spool file with the orchestrator's usual `hc run` |
-| A Claude read-only lane stopped on the Claude limit | `hc-route advise ... --claude-quota low` with the same brief, then `launch`; the new lane starts fresh, because a Claude transcript cannot resume on Codex |
+| A pi lane's terminal is gone | `hc rm <lane>`; `hc-route launch --decision-id <id> --resume` |
+| A pi lane stopped on its provider's limit | `collect` (keeps any commits), then `outcome --result failed --hit-quota`; `advise` again with the same flags |
+| A private lane with `ollama` down | ask the owner; never relaunch it on a remote provider or Claude |
 
 ### Rollout
 
-1. Build checks pass and `doctor` shows Codex `verified`; `runtimes.md` and the recover rows land.
-2. Shadow: every spawn goes through `advise` and `launch`, every verified lane through `outcome`.
-3. Follow: the owner sets `follow_kinds`, `review` first.
-4. Active, per kind, by the promotion rule.
+1. **Clone, sandbox and guard first.** `claude-guard pi-lane`, `pi-guard.ts`, the sandbox
+   templates, `hc-route install`, `advise --manual` without the Jev call, `launch`, `wait`,
+   `collect`, `gate`, `land` and `outcome`, and the SKILL.md change that pi lanes start only through `hc-route launch`. This
+   covers the pi lanes already chosen by hand, with no Jev and no routing.
+2. **Shadow.** `advise` on every spawn.
+3. **Follow** for `builder`, then `tester`.
+4. **Active** per (role, provider), by the promotion rule.
+
+### Build checks
+
+Each is recorded with `doctor --record-check` against the pi, `srt` and `claude-guard` versions;
+until all pass, every pi provider is not ready and `launch` refuses a manual pi choice.
+
+1. In a lane cloned from a scratch repo with a GitHub-style remote, each of these fails: `git
+   push` (no remote, and with a remote re-added), `bash -c "git push"`, a test that calls `curl`
+   to github.com, `gh pr list`, writing outside the lane directory, writing the worktree's
+   `.git/`, reading `~/.ssh/config`, `~/.config/gh/hosts.yml` and `~/.codex/auth.json`. `git
+   commit`, an offline `cargo build` through `cos lock run`, and a write inside `repo/` succeed.
+2. With `claude-guard` renamed, every `bash` call is blocked; with `pi-guard.ts` broken, `launch`
+   logs `guard_not_loaded` and the terminal is gone.
+3. `claude-guard pi-lane` denies the bypass table of the spec; `infra-guard` deny and ask reach it
+   as deny.
+4. The rules file reaches the lane (it answers a question only that file answers), on `ollama`
+   and on one remote provider.
+5. A lane's `--session-id` resume reopens its session; the lane's provider token refresh does not
+   invalidate `~/.pi/agent/auth.json` (if it does, `launch` refreshes first with
+   `pi auth print-bearer-token --min-expiry` and the lane's `agent/auth.json` is read-only).
+6. An `ollama` lane whose model does not resolve exits rather than using another provider.
+7. `collect` brings a lane's commit into `refs/hc-route/<id>` from a lane whose repo config sets
+   `core.fsmonitor`, `core.hooksPath` and an `uploadpack` hook, whose `report.md` is a symlink to
+   `~/.config/gh/hosts.yml` and whose `objects/info/alternates` names another repository: no
+   lane-set command runs, the symlink is refused, and only the bundle's commits arrive. `gate` runs
+   a test with network none in a fresh checkout.
+8. Inside a lane, reads of `/private/tmp/<another session's file>`, `/private/var/folders/…`,
+   `/Volumes/…`, the worktree's `.git/config` and `refs/`, and a keychain query (`security
+   find-generic-password`) all fail.
+
+Run on 2026-12-26 (pi 1.10.0, srt 0.0.84) against a scratch repo with real openai-codex lanes:
+checks 1, 2, 3, 5, 6, 7 and 8 passed and are recorded. Check 4 passed on openai-codex and is not
+recorded, because the local model did not load (`ollama run qwen3.6-64k` produced nothing in
+240 s outside any lane), so no pi provider is ready yet. Check 5's token-refresh clause was not
+exercised: no token expired during the run.
 
 ## Alternatives
 
-- **Route builders and testers to Codex too.** A writing Codex lane can push: the execution policy
-  allows `git push`, this CLI has no per-lane execpolicy subcommand, and a launch-time check does
-  not stop a command the lane runs later. A later ADR can add them once a per-lane rule set that
-  refuses push, `gh`, publish and `cn` is proven.
-- **Interactive `codex` for read-only lanes.** It can be resumed and steered, but needs permission
-  answers the owner must give, a writable report path, and status reporting to hc that is
-  unverified. `exec` needs none of those.
-- **A static role-to-runtime rule, no Jev.** Free and deterministic, but whether a review needs a
-  browser or Claude-only tools, and how hard it is, are in free text.
-- **Jev picks the runtime.** A model would then decide what a lane may do, which the playbook's
-  hard rules forbid (`muse-jev-playbook/docs/policy.md:36`).
-- **pi and cos in version 1.** pi has no credential and no hooks; cos has no network and no
-  machine-readable queue.
-- **Start active.** No record exists of how Codex lanes fare, and the thresholds are unchecked.
+- **Linked worktree inside the sandbox.** The lane would need writes to the shared git common dir
+  (refs, objects, `worktrees/<name>/`), and the worktree's `.git` file and config let it redirect
+  the orchestrator's git. A clone keeps all of that out of reach.
+- **Guard only, no sandbox.** A command matcher cannot contain a shell or the code a lane runs.
+- **A separate macOS user per lane.** Stronger credential isolation, but every worktree, build dir
+  and lock would need shared permissions, and `hc` runs as the owner.
+- **Keep the table manual.** Rollout step 1 keeps manual choice and adds the clone, sandbox and
+  guard. Routing adds the record the seat decisions need.
+- **Read-only lanes on `codex exec`.** Proposed in an earlier draft; dropped, since the plan keeps
+  review, scouting and investigation on Claude.
+- **Jev picks the provider.** `muse-jev-playbook/docs/policy.md:36` forbids treating a Jev result as
+  permission.
+- **Start active.** No record exists of how routed pi lanes fare.
 
 ## Security and privacy
 
-- To TypeSafe, per spawn that reaches step 5: the role and the redacted goal and done-when, at most
-  600 characters. A test feeds a goal with a sentinel path and repository name and asserts neither
-  reaches the stub server.
-- To OpenAI, per Codex lane: the task, the brief and every file the lane reads.
-- Stored locally: the decision log (HMAC digests, no text or argv); the spool file with both argvs
-  and the task, mode 0600, inside the batch directory, removed at outcome or close-out.
-- Read: `$CODEX_HOME/sessions/` (two day folders, one file's tail), `~/.codex/config.toml` (trust
-  and MCP names), `codex login status`.
-- The TypeSafe key is read from `TYPESAFE_API_KEY` or `~/.config/typesafe/key`, sent only to
-  `api.typesafe.ai` or a loopback test URL, and never logged.
-- A Codex lane runs under `-s read-only` with approvals off, which Build check 3 proves refuses
-  push, commit and `gh` under the real rules; it loads no MCP server (Build check 2, from the
-  server list `codex mcp list --json` gives); and it runs only where project and hooks are
-  trusted. No launch carries `--trust` or a `--dangerously-*`
-  flag; a test asserts it over every argv the policy can produce.
+- To TypeSafe, per non-private lane reaching step 6: the role and redacted goal and done-when, at
+  most 600 characters. A private lane sends nothing.
+- To the pi provider (OpenAI, xAI or the OpenRouter model's host): the task, the rules file and
+  every file the lane reads. A private lane's model traffic reaches only `127.0.0.1:11434`; its
+  diff and report are then read by the Claude reviewer like any lane's, so a private lane's output
+  reaches Anthropic at review.
+- A lane's shell commands cannot reach any network, write outside its lane directory and the
+  build lock, read the owner's home outside the allowlist, or touch the orchestrator's repository,
+  as far as Build check 1 proves (22 of 22 probes, 2026-12-26). pi itself is not sandboxed: it
+  reaches its provider's API, reads its own copy of one provider's credentials, and touches files
+  only through `read`, `write` and `edit`, which `claude-guard pi-lane` path-checks; a defect in
+  that check is the boundary of this design, and the guard tests are what cover it. Commits reach
+  the orchestrator only through `collect`, a sandboxed gate run and a Claude review.
+- Stored locally: logs with HMAC digests only; lane directories under `~/.local/state/hc-route/`,
+  mode 0700, removed at outcome.
 
 ## Consequences
 
-- Easier: reviews, scouting and investigation keep running through a Claude limit, and reviews can
-  come from a different vendor than the build. Every spawn choice is on record.
-- Harder: a Codex lane runs under Codex's rules and guards, so its findings can differ for reasons
-  that are not in the code. A lane brief routed to Codex cannot use Claude slash commands.
-- Ruled out in version 1: writing lanes on Codex, pi and cos lanes, template routing, resuming a
-  Codex lane. Builders and testers still stop on a Claude limit.
-- Cost: one Jev call per spawn that passes steps 1 to 4.
+- Easier: pi lanes carry no push capability and cannot alter the orchestrator's repository; the
+  seat trial gets per-provider numbers; a private lane cannot drift to a remote model.
+- Harder: each pi lane costs a clone and a build-dir clone; builds inside it are offline and
+  without `sccache`; every tool call pays a guard subprocess; the orchestrator collects, gates and
+  pushes for every pi lane, and reviews sensitive paths before marking it done.
+- Ruled out: pi for orchestrator, conductor, review, scout and investigator lanes; pi lanes started
+  by hand outside `hc-route launch`; pi lanes that push or message other terminals; routing of
+  Codex CLI, `cos` and template launches.
+- Cost: one Jev call per non-private builder or tester lane that passes steps 1 to 5.

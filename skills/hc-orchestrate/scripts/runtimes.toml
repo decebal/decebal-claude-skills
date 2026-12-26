@@ -1,0 +1,46 @@
+# Runtimes table for hc-route. Compiled into the binary; `--runtimes <file>`
+# replaces it. Model ids read from `pi --list-models` (pi 1.10.0, 2026-12-26).
+# Rows per provider are routine, normal, hard. A lane's shell commands run
+# offline under sandbox/<provider>.json; only pi itself talks to the provider.
+
+[provider.openai-codex]
+models = [
+  { model = "gpt-6.1-terra", thinking = "medium" },
+  { model = "gpt-6.2-sol", thinking = "high" },
+  { model = "gpt-6.3-astra", thinking = "xhigh" },
+]
+
+[provider.xai]
+models = [
+  { model = "grok-4.6", thinking = "medium" },
+  { model = "grok-4.7", thinking = "high" },
+  { model = "grok-4.7", thinking = "xhigh" },
+]
+
+[provider.openrouter]
+models = [
+  { model = "openai/gpt-5.1-codex", thinking = "medium" },
+  { model = "openai/gpt-5.1-codex-max", thinking = "high" },
+  { model = "openai/gpt-5.1-codex-max", thinking = "xhigh" },
+]
+
+[provider.ollama]
+models = [{ model = "qwen3.6-64k", thinking = "off" }]
+
+[policy]
+shared_state_patterns = [
+  "push", "tag", "release", "publish", "deploy", "merge", "install", "gh",
+  "pull request", "open a pr", "cn", "cargo publish", "npm publish",
+]
+
+[guard]
+deny_prefixes = []
+
+[collect]
+max_bytes = 67108864
+sensitive_paths = [
+  ".claude/**", ".github/**", ".pi/**", ".githooks/**", ".husky/**",
+  "lefthook.yml", ".pre-commit-config.yaml", ".cargo/config*", "rust-toolchain*",
+  "**/build.rs", "**/package.json", "**/Makefile", "**/*.sh", "**/.envrc",
+  ".chronis/**", "gates/**", "hooks/**", "skills/**", "**/AGENTS.md", "**/CLAUDE.md",
+]
