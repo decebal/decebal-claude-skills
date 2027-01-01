@@ -72,6 +72,18 @@ pub fn check(commit: &Commit) -> Option<String> {
             commit.kind.as_deref().unwrap_or("?"),
         ));
     }
+    if let Note::Lines(lines) = &commit.note {
+        if let Some(line) = lines
+            .iter()
+            .find(|l| l.ends_with("...") || l.ends_with('…'))
+        {
+            return Some(format!(
+                "`{}` has a `{TRAILER}:` line that ends in an ellipsis, so it was cut \
+                 off: \"{line}\". Write the whole sentence.",
+                commit.subject,
+            ));
+        }
+    }
     None
 }
 
