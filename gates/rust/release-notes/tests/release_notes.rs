@@ -15,6 +15,17 @@ fn a_feat_commit_without_a_trailer_fails() {
 }
 
 #[test]
+fn a_note_cut_off_with_an_ellipsis_fails() {
+    for tail in ["...", "…"] {
+        let c = commit(&format!(
+            "fix(home): hide empty steps\n\nWhy.\n\nRelease-note: Needs you now hides steps that found nothing new and m{tail}\n"
+        ));
+        let why = check(&c).expect("a cut-off note is refused");
+        assert!(why.contains("cut"), "{why}");
+    }
+}
+
+#[test]
 fn a_fix_commit_with_a_note_passes_and_keeps_every_line() {
     let c = commit(
         "fix(vault): offer a fresh start\n\nWhy.\n\nRelease-note: Lost codes now offer a fresh start.\nrelease-note: A second line.\nCo-Authored-By: X <x@y>\n",
